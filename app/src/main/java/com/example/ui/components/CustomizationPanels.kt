@@ -36,19 +36,14 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.FontDownload
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,17 +70,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.FontManager
-import com.example.model.BackdropScene
 import com.example.model.ClockConfig
 import com.example.model.ClockFontItem
 import com.example.model.ClockLayoutStyle
@@ -94,6 +86,7 @@ import com.example.model.EditorTab
 import com.example.model.FontSourceType
 import com.example.model.TextureTarget
 import com.example.ui.ClockStudioUiState
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -113,14 +106,12 @@ fun OneUiTabBar(
             val selected = tab == selectedTab
             val icon = when (tab) {
                 EditorTab.TYPOGRAPHY -> Icons.Outlined.TextFields
-                EditorTab.TEXTURE -> Icons.Outlined.Layers
-                EditorTab.COLOR -> Icons.Outlined.Palette
+                EditorTab.STYLE -> Icons.Outlined.Layers
                 EditorTab.LAYOUT -> Icons.Outlined.GridView
             }
             val label = when (tab) {
                 EditorTab.TYPOGRAPHY -> stringResource(R.string.tab_typography)
-                EditorTab.TEXTURE -> stringResource(R.string.tab_texture)
-                EditorTab.COLOR -> stringResource(R.string.tab_color)
+                EditorTab.STYLE -> stringResource(R.string.tab_texture)
                 EditorTab.LAYOUT -> stringResource(R.string.tab_layout)
             }
             Surface(
@@ -170,7 +161,6 @@ fun CustomizationPanelBody(
     onDeleteImportedFont: (ClockFontItem) -> Unit,
     onRequestImportFont: () -> Unit,
     onScanSystemFonts: () -> Unit,
-    onRequestPickWallpaper: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -189,14 +179,9 @@ fun CustomizationPanelBody(
                 onRequestImportFont = onRequestImportFont,
                 onScanSystemFonts = onScanSystemFonts
             )
-            EditorTab.TEXTURE -> TextureTabContent(
+            EditorTab.STYLE -> StyleAndColorTabContent(
                 config = uiState.config,
                 onUpdateConfig = onUpdateConfig
-            )
-            EditorTab.COLOR -> ColorAndSceneTabContent(
-                config = uiState.config,
-                onUpdateConfig = onUpdateConfig,
-                onRequestPickWallpaper = onRequestPickWallpaper
             )
             EditorTab.LAYOUT -> LayoutTabContent(
                 config = uiState.config,
@@ -264,7 +249,6 @@ private fun TypographyTabContent(
 ) {
     val config = uiState.config
 
-    // Font Source Card
     OneUiSectionCard(
         title = "Clock Font Library",
         subtitle = "Import .ttf / .otf files or pick from Studio & Samsung system fonts"
@@ -334,7 +318,6 @@ private fun TypographyTabContent(
         }
     }
 
-    // Dedicated Font Width Card (NOT Widget Width!)
     OneUiSectionCard(
         title = stringResource(R.string.label_font_width),
         subtitle = "Stretches or condenses glyph outlines inside a fixed clock frame",
@@ -398,7 +381,7 @@ private fun TypographyTabContent(
                 135f to "Wide",
                 165f to "Extended"
             ).forEach { (presetWidth, label) ->
-                val isMatch = kotlin.math.abs(config.fontWidthPercent - presetWidth) < 4f
+                val isMatch = abs(config.fontWidthPercent - presetWidth) < 4f
                 FilterChip(
                     selected = isMatch,
                     onClick = { onUpdateConfig { it.copy(fontWidthPercent = presetWidth) } },
@@ -409,7 +392,6 @@ private fun TypographyTabContent(
         }
     }
 
-    // Weight, Size, Tracking & Slant
     OneUiSectionCard(
         title = "Typography Fine-Tuning",
         subtitle = "Weight, size, tracking, and italic slant"
@@ -461,6 +443,7 @@ private fun FontPreviewChipCard(
     val typeface = remember(font.id) { fontManager.resolveBaseTypeface(font) }
     val textColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
     else MaterialTheme.colorScheme.onSurface
+    val samplePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
 
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -513,7 +496,6 @@ private fun FontPreviewChipCard(
                     }
                 }
 
-                // Live glyph sample in the exact typeface
                 val density = LocalDensity.current
                 val samplePx = with(density) { 26.sp.toPx() }
                 Canvas(
@@ -521,15 +503,13 @@ private fun FontPreviewChipCard(
                         .fillMaxWidth()
                         .height(34.dp)
                 ) {
-                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        this.typeface = typeface
-                        textSize = samplePx
-                        color = textColor.toArgb()
-                        textAlign = Paint.Align.LEFT
-                    }
-                    val fm = paint.fontMetrics
+                    samplePaint.typeface = typeface
+                    samplePaint.textSize = samplePx
+                    samplePaint.color = textColor.toArgb()
+                    samplePaint.textAlign = Paint.Align.LEFT
+                    val fm = samplePaint.fontMetrics
                     val y = size.height / 2f - (fm.ascent + fm.descent) / 2f
-                    drawContext.canvas.nativeCanvas.drawText("12:08", 0f, y, paint)
+                    drawContext.canvas.nativeCanvas.drawText("12:08", 0f, y, samplePaint)
                 }
 
                 Text(
@@ -545,13 +525,30 @@ private fun FontPreviewChipCard(
 }
 
 @Composable
-private fun TextureTabContent(
+private fun StyleAndColorTabContent(
     config: ClockConfig,
     onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit
 ) {
+    var editingPrimaryColor by remember { mutableStateOf<Boolean?>(null) }
+
+    val colorSwatches = remember {
+        listOf(
+            0xFFFFFFFFL,
+            0xFFD6E7FFL,
+            0xFF7BB8FFL,
+            0xFF38BDF8L,
+            0xFFA78BFAL,
+            0xFFF472B6L,
+            0xFFFB923CL,
+            0xFFFACC15L,
+            0xFF34D399L,
+            0xFF1E293BL
+        )
+    }
+
     OneUiSectionCard(
         title = stringResource(R.string.label_texture_material),
-        subtitle = "Choose Solid pigment, frosted Glass refraction, or tactile Mica"
+        subtitle = "Choose Solid pigment, frosted Glass finish, or tactile Mica"
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -597,7 +594,6 @@ private fun TextureTabContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(Modifier.height(4.dp))
         Text(
             text = stringResource(R.string.label_texture_target),
             style = MaterialTheme.typography.labelLarge,
@@ -621,22 +617,47 @@ private fun TextureTabContent(
     }
 
     OneUiSectionCard(
-        title = "Surface & Material Optics",
-        subtitle = "Fine-tune blur, translucency, rim highlight, and mineral grain"
+        title = "Clock Pigment & Gradient",
+        subtitle = "Pick One UI dynamic tones or any custom hex color"
     ) {
-        AnimatedVisibility(visible = config.textureType != ClockTextureType.SOLID) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LabeledSliderRow(
-                    label = stringResource(R.string.label_blur_intensity),
-                    valueText = "${config.blurRadiusDp.roundToInt()} dp",
-                    value = config.blurRadiusDp,
-                    range = 0f..32f,
-                    onValueChange = { v -> onUpdateConfig { it.copy(blurRadiusDp = v) } },
-                    testTag = "blur_slider"
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_use_gradient),
+            checked = config.useGradient,
+            onCheckedChange = { checked -> onUpdateConfig { it.copy(useGradient = checked) } },
+            testTag = "gradient_switch"
+        )
+
+        Text(
+            text = stringResource(R.string.label_digit_color),
+            style = MaterialTheme.typography.labelLarge
+        )
+        SwatchSelectorRow(
+            swatches = colorSwatches,
+            selectedHex = config.primaryColorHex,
+            onSelectHex = { hex -> onUpdateConfig { it.copy(primaryColorHex = hex) } },
+            onOpenCustomPicker = { editingPrimaryColor = true }
+        )
+
+        AnimatedVisibility(visible = config.useGradient || config.textureTarget != TextureTarget.DIGITS) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.label_secondary_color),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                SwatchSelectorRow(
+                    swatches = colorSwatches,
+                    selectedHex = config.secondaryColorHex,
+                    onSelectHex = { hex -> onUpdateConfig { it.copy(secondaryColorHex = hex) } },
+                    onOpenCustomPicker = { editingPrimaryColor = false }
                 )
             }
         }
+    }
 
+    OneUiSectionCard(
+        title = "Surface & Material Optics",
+        subtitle = "Fine-tune translucency, rim highlight, grain, and shadow"
+    ) {
         LabeledSliderRow(
             label = stringResource(R.string.label_translucency),
             valueText = "${(config.translucency * 100).roundToInt()}%",
@@ -686,6 +707,21 @@ private fun TextureTabContent(
             )
         }
     }
+
+    editingPrimaryColor?.let { isPrimary ->
+        CustomColorPickerDialog(
+            initialHex = if (isPrimary) config.primaryColorHex else config.secondaryColorHex,
+            title = if (isPrimary) "Primary Clock Color" else "Accent / Gradient Color",
+            onDismiss = { editingPrimaryColor = null },
+            onConfirm = { pickedHex ->
+                onUpdateConfig {
+                    if (isPrimary) it.copy(primaryColorHex = pickedHex)
+                    else it.copy(secondaryColorHex = pickedHex)
+                }
+                editingPrimaryColor = null
+            }
+        )
+    }
 }
 
 @Composable
@@ -727,141 +763,6 @@ private fun TexturePreviewSwatch(texture: ClockTextureType) {
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColorAndSceneTabContent(
-    config: ClockConfig,
-    onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit,
-    onRequestPickWallpaper: () -> Unit
-) {
-    var editingPrimaryColor by remember { mutableStateOf<Boolean?>(null) }
-
-    val colorSwatches = remember {
-        listOf(
-            0xFFFFFFFFL,
-            0xFFD6E7FFL,
-            0xFF7BB8FFL,
-            0xFF38BDF8L,
-            0xFFA78BFAL,
-            0xFFF472B6L,
-            0xFFFB923CL,
-            0xFFFACC15L,
-            0xFF34D399L,
-            0xFF1E293BL
-        )
-    }
-
-    OneUiSectionCard(
-        title = "Clock Pigment & Gradient",
-        subtitle = "Pick One UI dynamic tones or dial in any custom hex color"
-    ) {
-        OneUiSwitchRow(
-            title = stringResource(R.string.label_use_gradient),
-            checked = config.useGradient,
-            onCheckedChange = { checked -> onUpdateConfig { it.copy(useGradient = checked) } },
-            testTag = "gradient_switch"
-        )
-
-        Text(
-            text = stringResource(R.string.label_digit_color),
-            style = MaterialTheme.typography.labelLarge
-        )
-        SwatchSelectorRow(
-            swatches = colorSwatches,
-            selectedHex = config.primaryColorHex,
-            onSelectHex = { hex -> onUpdateConfig { it.copy(primaryColorHex = hex) } },
-            onOpenCustomPicker = { editingPrimaryColor = true }
-        )
-
-        AnimatedVisibility(visible = config.useGradient || config.textureTarget != TextureTarget.DIGITS) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.label_secondary_color),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                SwatchSelectorRow(
-                    swatches = colorSwatches,
-                    selectedHex = config.secondaryColorHex,
-                    onSelectHex = { hex -> onUpdateConfig { it.copy(secondaryColorHex = hex) } },
-                    onOpenCustomPicker = { editingPrimaryColor = false }
-                )
-            }
-        }
-    }
-
-    OneUiSectionCard(
-        title = stringResource(R.string.label_backdrop_scene),
-        subtitle = "Test Glass and Mica refraction over wallpapers or OLED black",
-        trailing = {
-            FilledTonalButton(
-                onClick = onRequestPickWallpaper,
-                shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                modifier = Modifier
-                    .height(44.dp)
-                    .testTag("pick_wallpaper_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PhotoLibrary,
-                    contentDescription = stringResource(R.string.cd_pick_wallpaper),
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("Gallery")
-            }
-        }
-    ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            BackdropScene.entries.forEach { scene ->
-                val selected = config.backdropScene == scene
-                FilterChip(
-                    selected = selected,
-                    onClick = {
-                        if (scene == BackdropScene.CUSTOM_PHOTO && config.customPhotoUri == null) {
-                            onRequestPickWallpaper()
-                        } else {
-                            onUpdateConfig { it.copy(backdropScene = scene) }
-                        }
-                    },
-                    label = { Text(scene.label) },
-                    leadingIcon = if (selected) {
-                        {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    } else null,
-                    shape = CircleShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    modifier = Modifier.testTag("scene_${scene.name.lowercase()}")
-                )
-            }
-        }
-    }
-
-    editingPrimaryColor?.let { isPrimary ->
-        CustomColorPickerDialog(
-            initialHex = if (isPrimary) config.primaryColorHex else config.secondaryColorHex,
-            title = if (isPrimary) "Primary Clock Color" else "Accent / Gradient Color",
-            onDismiss = { editingPrimaryColor = null },
-            onConfirm = { pickedHex ->
-                onUpdateConfig {
-                    if (isPrimary) it.copy(primaryColorHex = pickedHex)
-                    else it.copy(secondaryColorHex = pickedHex)
-                }
-                editingPrimaryColor = null
-            }
         )
     }
 }
@@ -988,20 +889,44 @@ private fun LayoutTabContent(
 
     OneUiSectionCard(
         title = "Clock Format & Details",
-        subtitle = "One UI clock behavior, date line, and AOD burn-in shift"
+        subtitle = "One UI clock behavior, AM/PM, clear mode, and AOD shift"
     ) {
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_clear_clock_mode),
+            checked = config.clearClockMode,
+            onCheckedChange = { v -> onUpdateConfig { it.copy(clearClockMode = v) } },
+            testTag = "switch_clear_clock_mode"
+        )
         OneUiSwitchRow(
             title = stringResource(R.string.label_time_format),
             checked = config.is24Hour,
             onCheckedChange = { v -> onUpdateConfig { it.copy(is24Hour = v) } },
             testTag = "switch_24h"
         )
-        OneUiSwitchRow(
-            title = stringResource(R.string.label_show_seconds),
-            checked = config.showSeconds,
-            onCheckedChange = { v -> onUpdateConfig { it.copy(showSeconds = v) } },
-            testTag = "switch_seconds"
-        )
+        AnimatedVisibility(visible = !config.is24Hour && !config.clearClockMode) {
+            OneUiSwitchRow(
+                title = stringResource(R.string.label_show_am_pm),
+                checked = config.showAmPm,
+                onCheckedChange = { v -> onUpdateConfig { it.copy(showAmPm = v) } },
+                testTag = "switch_am_pm"
+            )
+        }
+        AnimatedVisibility(visible = !config.clearClockMode) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OneUiSwitchRow(
+                    title = stringResource(R.string.label_show_seconds),
+                    checked = config.showSeconds,
+                    onCheckedChange = { v -> onUpdateConfig { it.copy(showSeconds = v) } },
+                    testTag = "switch_seconds"
+                )
+                OneUiSwitchRow(
+                    title = stringResource(R.string.label_show_date),
+                    checked = config.showDate,
+                    onCheckedChange = { v -> onUpdateConfig { it.copy(showDate = v) } },
+                    testTag = "switch_date"
+                )
+            }
+        }
         OneUiSwitchRow(
             title = stringResource(R.string.label_blink_colon),
             checked = config.pulseSeparator,
@@ -1015,27 +940,10 @@ private fun LayoutTabContent(
             testTag = "switch_leading_zero"
         )
         OneUiSwitchRow(
-            title = stringResource(R.string.label_show_date),
-            checked = config.showDate,
-            onCheckedChange = { v -> onUpdateConfig { it.copy(showDate = v) } },
-            testTag = "switch_date"
-        )
-        OneUiSwitchRow(
             title = stringResource(R.string.label_aod_burn_in_shift),
             checked = config.aodPixelShift,
             onCheckedChange = { v -> onUpdateConfig { it.copy(aodPixelShift = v) } },
             testTag = "switch_aod_shift"
-        )
-
-        OutlinedTextField(
-            value = config.statusPillText,
-            onValueChange = { txt -> onUpdateConfig { it.copy(statusPillText = txt.take(30)) } },
-            label = { Text(stringResource(R.string.label_custom_badge)) },
-            singleLine = true,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("status_pill_input")
         )
     }
 }

@@ -6,15 +6,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ClockPreferencesRepository
 import com.example.data.FontManager
-import com.example.model.BackdropScene
 import com.example.model.ClockConfig
 import com.example.model.ClockFontItem
-import com.example.model.ClockLayoutStyle
 import com.example.model.ClockPreset
-import com.example.model.ClockTextureType
 import com.example.model.EditorTab
 import com.example.model.FontSourceType
-import com.example.model.TextureTarget
+import com.example.widget.OneClockWidgetProvider
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +55,8 @@ class ClockStudioViewModel(application: Application) : AndroidViewModel(applicat
     )
     val uiState: StateFlow<ClockStudioUiState> = _uiState.asStateFlow()
 
+    private var persistJob: Job? = null
+
     init {
         viewModelScope.launch {
             val savedConfig = repository.activeConfigFlow.first()
@@ -93,10 +94,19 @@ class ClockStudioViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun updateConfig(transform: (ClockConfig) -> ClockConfig) {
+        var latestConfig: ClockConfig? = null
         _uiState.update { state ->
             val updated = transform(state.config)
-            viewModelScope.launch { repository.saveActiveConfig(updated) }
+            latestConfig = updated
             state.copy(config = updated)
+        }
+        val toSave = latestConfig ?: return
+        persistJob?.cancel()
+        persistJob = viewModelScope.launch {
+            // Debounce disk writes & widget bitmap renders so slider dragging stays 60fps
+            delay(300L)
+            repository.saveActiveConfig(toSave)
+            OneClockWidgetProvider.requestUpdate(getApplication())
         }
     }
 
@@ -112,13 +122,14 @@ class ClockStudioViewModel(application: Application) : AndroidViewModel(applicat
                 repository.saveImportedFonts(updatedList)
                 _uiState.update { state ->
                     val updatedCfg = state.config.copy(fontId = newFont.id)
-                    viewModelScope.launch { repository.saveActiveConfig(updatedCfg) }
                     state.copy(
                         importedFonts = updatedList,
                         config = updatedCfg,
                         statusBannerMessage = "Imported \"${newFont.displayName}\" (${newFont.category})"
                     )
                 }
+                repository.saveActiveConfig(_uiState.value.config)
+                OneClockWidgetProvider.requestUpdate(getApplication())
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(statusBannerMessage = err.message ?: "Failed to import font")
@@ -138,13 +149,14 @@ class ClockStudioViewModel(application: Application) : AndroidViewModel(applicat
                     state.bundledFonts.firstOrNull()?.id ?: "bundled_roboto_flex"
                 } else state.config.fontId
                 val updatedCfg = state.config.copy(fontId = fallbackId)
-                viewModelScope.launch { repository.saveActiveConfig(updatedCfg) }
                 state.copy(
                     importedFonts = remaining,
                     config = updatedCfg,
                     statusBannerMessage = "Removed ${font.displayName}"
                 )
             }
+            repository.saveActiveConfig(_uiState.value.config)
+            OneClockWidgetProvider.requestUpdate(getApplication())
         }
     }
 
@@ -164,15 +176,6 @@ class ClockStudioViewModel(application: Application) : AndroidViewModel(applicat
                     statusBannerMessage = msg
                 )
             }
-        }
-    }
-
-    fun setCustomWallpaperUri(uri: Uri) {
-        updateConfig {
-            it.copy(
-                backdropScene = BackdropScene.CUSTOM_PHOTO,
-                customPhotoUri = uri.toString()
-            )
         }
     }
 

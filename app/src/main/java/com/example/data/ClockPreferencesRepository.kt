@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.model.BackdropScene
 import com.example.model.ClockConfig
 import com.example.model.ClockFontItem
 import com.example.model.ClockLayoutStyle
@@ -69,14 +68,12 @@ class ClockPreferencesRepository(private val context: Context) {
                 fontWeight = 650,
                 fontSizeSp = 90f,
                 textureType = ClockTextureType.GLASS,
-                textureTarget = TextureTarget.BOTH,
-                blurRadiusDp = 20f,
-                translucency = 0.78f,
-                specularRim = 0.75f,
+                textureTarget = TextureTarget.DIGITS,
+                translucency = 0.85f,
+                specularRim = 0.78f,
                 primaryColorHex = 0xFFFFFFFF,
                 secondaryColorHex = 0xFF7BB8FF,
                 useGradient = true,
-                backdropScene = BackdropScene.AURORA,
                 layoutStyle = ClockLayoutStyle.STACKED
             )
         ),
@@ -90,19 +87,17 @@ class ClockPreferencesRepository(private val context: Context) {
                 fontSizeSp = 82f,
                 textureType = ClockTextureType.MICA,
                 textureTarget = TextureTarget.BOTH,
-                blurRadiusDp = 24f,
-                translucency = 0.82f,
-                mineralGrain = 0.65f,
+                translucency = 0.85f,
+                mineralGrain = 0.60f,
                 specularRim = 0.45f,
                 primaryColorHex = 0xFFFFF3E0,
                 secondaryColorHex = 0xFFFFAB91,
                 useGradient = true,
-                backdropScene = BackdropScene.PRISM,
                 layoutStyle = ClockLayoutStyle.EDITORIAL
             )
         ),
         ClockPreset(
-            id = "preset_wide_condensed",
+            id = "preset_wide_solid",
             name = "Ultra Wide Solid",
             config = ClockConfig(
                 fontId = "bundled_roboto_flex",
@@ -112,32 +107,29 @@ class ClockPreferencesRepository(private val context: Context) {
                 letterSpacingSp = -2f,
                 textureType = ClockTextureType.SOLID,
                 textureTarget = TextureTarget.DIGITS,
-                shadowDepth = 0.6f,
+                shadowDepth = 0.55f,
                 primaryColorHex = 0xFFE2F1FF,
                 secondaryColorHex = 0xFF38BDF8,
                 useGradient = true,
-                backdropScene = BackdropScene.GALAXY_SLATE,
                 layoutStyle = ClockLayoutStyle.INLINE
             )
         ),
         ClockPreset(
-            id = "preset_oled_aod",
-            name = "OLED Always-On",
+            id = "preset_pure_clock",
+            name = "Pure Clock Only",
             config = ClockConfig(
                 fontId = "bundled_oswald",
-                fontWidthPercent = 92f,
-                fontWeight = 500,
-                fontSizeSp = 92f,
+                fontWidthPercent = 96f,
+                fontWeight = 550,
+                fontSizeSp = 94f,
                 textureType = ClockTextureType.SOLID,
                 textureTarget = TextureTarget.DIGITS,
-                translucency = 0.90f,
-                shadowDepth = 0.2f,
-                primaryColorHex = 0xFFD6E7FF,
-                secondaryColorHex = 0xFF66D8DF,
+                primaryColorHex = 0xFFFFFFFF,
+                secondaryColorHex = 0xFF7BB8FF,
                 useGradient = false,
-                backdropScene = BackdropScene.OLED_AOD,
-                layoutStyle = ClockLayoutStyle.ORBITAL,
-                aodPixelShift = true
+                layoutStyle = ClockLayoutStyle.STACKED,
+                clearClockMode = true,
+                showAmPm = false
             )
         )
     )
@@ -151,7 +143,6 @@ class ClockPreferencesRepository(private val context: Context) {
         put("isItalic", c.isItalic)
         put("textureType", c.textureType.name)
         put("textureTarget", c.textureTarget.name)
-        put("blurRadiusDp", c.blurRadiusDp.toDouble())
         put("translucency", c.translucency.toDouble())
         put("specularRim", c.specularRim.toDouble())
         put("mineralGrain", c.mineralGrain.toDouble())
@@ -160,14 +151,14 @@ class ClockPreferencesRepository(private val context: Context) {
         put("primaryColorHex", c.primaryColorHex)
         put("secondaryColorHex", c.secondaryColorHex)
         put("useGradient", c.useGradient)
-        put("backdropScene", c.backdropScene.name)
-        put("customPhotoUri", c.customPhotoUri ?: "")
         put("layoutStyle", c.layoutStyle.name)
         put("is24Hour", c.is24Hour)
+        put("showAmPm", c.showAmPm)
         put("showSeconds", c.showSeconds)
         put("pulseSeparator", c.pulseSeparator)
         put("leadingZero", c.leadingZero)
         put("showDate", c.showDate)
+        put("clearClockMode", c.clearClockMode)
         put("aodPixelShift", c.aodPixelShift)
         put("statusPillText", c.statusPillText)
     }
@@ -184,7 +175,6 @@ class ClockPreferencesRepository(private val context: Context) {
             isItalic = o.optBoolean("isItalic", def.isItalic),
             textureType = enumOrDefault(o.optString("textureType"), def.textureType),
             textureTarget = enumOrDefault(o.optString("textureTarget"), def.textureTarget),
-            blurRadiusDp = o.optDouble("blurRadiusDp", def.blurRadiusDp.toDouble()).toFloat(),
             translucency = o.optDouble("translucency", def.translucency.toDouble()).toFloat(),
             specularRim = o.optDouble("specularRim", def.specularRim.toDouble()).toFloat(),
             mineralGrain = o.optDouble("mineralGrain", def.mineralGrain.toDouble()).toFloat(),
@@ -193,14 +183,14 @@ class ClockPreferencesRepository(private val context: Context) {
             primaryColorHex = o.optLong("primaryColorHex", def.primaryColorHex),
             secondaryColorHex = o.optLong("secondaryColorHex", def.secondaryColorHex),
             useGradient = o.optBoolean("useGradient", def.useGradient),
-            backdropScene = enumOrDefault(o.optString("backdropScene"), def.backdropScene),
-            customPhotoUri = o.optString("customPhotoUri", "").ifBlank { null },
             layoutStyle = enumOrDefault(o.optString("layoutStyle"), def.layoutStyle),
             is24Hour = o.optBoolean("is24Hour", def.is24Hour),
+            showAmPm = o.optBoolean("showAmPm", def.showAmPm),
             showSeconds = o.optBoolean("showSeconds", def.showSeconds),
             pulseSeparator = o.optBoolean("pulseSeparator", def.pulseSeparator),
             leadingZero = o.optBoolean("leadingZero", def.leadingZero),
             showDate = o.optBoolean("showDate", def.showDate),
+            clearClockMode = o.optBoolean("clearClockMode", def.clearClockMode),
             aodPixelShift = o.optBoolean("aodPixelShift", def.aodPixelShift),
             statusPillText = o.optString("statusPillText", def.statusPillText)
         )

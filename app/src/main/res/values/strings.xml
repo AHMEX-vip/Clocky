@@ -11,8 +11,7 @@
     <string name="action_scan_font_apps">System &amp; Font Apps</string>
     <string name="action_pick_wallpaper">Photo Wallpaper</string>
     <string name="tab_typography">Font &amp; Width</string>
-    <string name="tab_texture">Texture</string>
-    <string name="tab_color">Color &amp; Scene</string>
+    <string name="tab_texture">Texture &amp; Color</string>
     <string name="tab_layout">Layout</string>
     <string name="label_font_width">Font Width (Glyphs)</string>
     <string name="label_font_weight">Font Weight</string>
@@ -46,4 +45,7 @@
     <string name="cd_pick_wallpaper">Pick custom wallpaper from gallery</string>
     <string name="cd_reset_width">Reset font width to 100%</string>
     <string name="cd_clock_preview">Live simulated One UI clock preview</string>
+    <string name="label_show_am_pm">Show AM / PM</string>
+    <string name="label_clear_clock_mode">Clear Clock Only (Hide All Extras)</string>
+    <string name="widget_description">Custom One UI clock with TTF/OTF fonts, glyph width, and Solid/Glass/Mica textures</string>
 </resources>

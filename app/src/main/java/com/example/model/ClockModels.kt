@@ -9,7 +9,7 @@ enum class ClockLayoutStyle(val label: String, val subtitle: String) {
 
 enum class ClockTextureType(val label: String, val description: String) {
     SOLID("Solid", "Crisp opaque pigment & sharp contrast"),
-    GLASS("Glass", "Frosted blur with specular rim light"),
+    GLASS("Glass", "Translucent frosted finish with specular rim"),
     MICA("Mica", "Satin ambient tint & crystalline grain")
 }
 
@@ -17,14 +17,6 @@ enum class TextureTarget(val label: String) {
     DIGITS("Digits"),
     CARD("Card"),
     BOTH("Both")
-}
-
-enum class BackdropScene(val label: String) {
-    AURORA("Galaxy Aurora"),
-    PRISM("Warm Prism"),
-    OLED_AOD("OLED Always-On"),
-    GALAXY_SLATE("Midnight Slate"),
-    CUSTOM_PHOTO("My Photo")
 }
 
 enum class FontSourceType(val badge: String) {
@@ -52,9 +44,8 @@ data class ClockConfig(
     val letterSpacingSp: Float = 0f,
     val isItalic: Boolean = false,
     val textureType: ClockTextureType = ClockTextureType.GLASS,
-    val textureTarget: TextureTarget = TextureTarget.BOTH,
-    val blurRadiusDp: Float = 18f,
-    val translucency: Float = 0.78f,
+    val textureTarget: TextureTarget = TextureTarget.DIGITS,
+    val translucency: Float = 0.85f,
     val specularRim: Float = 0.70f,
     val mineralGrain: Float = 0.35f,
     val shadowDepth: Float = 0.45f,
@@ -62,16 +53,16 @@ data class ClockConfig(
     val primaryColorHex: Long = 0xFFFFFFFF,
     val secondaryColorHex: Long = 0xFF7BB8FF,
     val useGradient: Boolean = true,
-    val backdropScene: BackdropScene = BackdropScene.AURORA,
-    val customPhotoUri: String? = null,
     val layoutStyle: ClockLayoutStyle = ClockLayoutStyle.STACKED,
     val is24Hour: Boolean = false,
+    val showAmPm: Boolean = true,
     val showSeconds: Boolean = true,
     val pulseSeparator: Boolean = true,
     val leadingZero: Boolean = true,
     val showDate: Boolean = true,
+    val clearClockMode: Boolean = false,
     val aodPixelShift: Boolean = false,
-    val statusPillText: String = "One UI • Galaxy"
+    val statusPillText: String = ""
 )
 
 data class ClockPreset(
@@ -80,9 +71,8 @@ data class ClockPreset(
     val config: ClockConfig
 )
 
-enum class EditorTab(val titleResName: String) {
-    TYPOGRAPHY("Font & Width"),
-    TEXTURE("Texture"),
-    COLOR("Color & Scene"),
-    LAYOUT("Layout")
+enum class EditorTab {
+    TYPOGRAPHY,
+    STYLE,
+    LAYOUT
 }

@@ -2,7 +2,6 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -61,21 +59,11 @@ fun OneClockScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // SAF Document Picker for TTF / OTF / TTC / Font Apps exposing fonts
     val fontPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             viewModel.importFontUri(uri)
-        }
-    }
-
-    // Zero-permission Android Photo Picker for custom clock backdrop wallpaper
-    val wallpaperPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.setCustomWallpaperUri(uri)
         }
     }
 
@@ -130,7 +118,6 @@ fun OneClockScreen(
                     val containerHeight = maxHeight
 
                     if (isWideLayout) {
-                        // Expanded / Tablet / Unfolded Galaxy Fold Two-Pane One UI Layout
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -188,13 +175,6 @@ fun OneClockScreen(
                                         )
                                     },
                                     onScanSystemFonts = { viewModel.scanSystemFonts(silent = false) },
-                                    onRequestPickWallpaper = {
-                                        wallpaperPickerLauncher.launch(
-                                            PickVisualMediaRequest(
-                                                ActivityResultContracts.PickVisualMedia.ImageOnly
-                                            )
-                                        )
-                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .weight(1f)
@@ -202,8 +182,6 @@ fun OneClockScreen(
                             }
                         }
                     } else {
-                        // Portrait Handheld One UI Layout:
-                        // Top Viewing Area (Clock Stage) + Bottom Reachable Interaction Area (Controls)
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -254,13 +232,6 @@ fun OneClockScreen(
                                     )
                                 },
                                 onScanSystemFonts = { viewModel.scanSystemFonts(silent = false) },
-                                onRequestPickWallpaper = {
-                                    wallpaperPickerLauncher.launch(
-                                        PickVisualMediaRequest(
-                                            ActivityResultContracts.PickVisualMedia.ImageOnly
-                                        )
-                                    )
-                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)

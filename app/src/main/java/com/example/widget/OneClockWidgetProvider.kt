@@ -1,0 +1,147 @@
+package com.example.widget
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.RemoteViews
+import com.example.MainActivity
+import com.example.R
+import com.example.data.ClockPreferencesRepository
+import com.example.data.FontManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+class OneClockWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        renderAndPushAll(context, appWidgetManager, appWidgetIds)
+        scheduleNextMinuteRefresh(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        renderAndPushAll(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_REFRESH_CLOCK) {
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, OneClockWidgetProvider::class.java))
+            if (ids.isNotEmpty()) {
+                renderAndPushAll(context, mgr, ids)
+                scheduleNextMinuteRefresh(context)
+            }
+        }
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        val alarmMgr = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        alarmMgr.cancel(createRefreshPendingIntent(context))
+    }
+
+    private fun renderAndPushAll(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val repo = ClockPreferencesRepository(context.applicationContext)
+                val fontManager = FontManager(context.applicationContext)
+                val config = repo.activeConfigFlow.first()
+                val imported = repo.importedFontsFlow.first()
+                val allFonts = imported + fontManager.getBundledFonts() + fontManager.scanSystemAndDeviceFonts()
+                val activeFont = allFonts.firstOrNull { it.id == config.fontId } ?: fontManager.getBundledFonts().firstOrNull()
+
+                val launchIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val launchPending = PendingIntent.getActivity(
+                    context,
+                    0,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+
+                for (widgetId in appWidgetIds) {
+                    val options = appWidgetManager.getAppWidgetOptions(widgetId)
+                    val wDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280).coerceAtLeast(180)
+                    val hDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160).coerceAtLeast(100)
+
+                    val bitmap = ClockBitmapRenderer.renderClockBitmap(
+                        context = context.applicationContext,
+                        config = config,
+                        activeFont = activeFont,
+                        fontManager = fontManager,
+                        widthDp = wDp,
+                        heightDp = hDp
+                    )
+
+                    val views = RemoteViews(context.packageName, R.layout.widget_oneclock).apply {
+                        setImageViewBitmap(R.id.widget_clock_image, bitmap)
+                        setOnClickPendingIntent(R.id.widget_root, launchPending)
+                    }
+                    appWidgetManager.updateAppWidget(widgetId, views)
+                }
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_REFRESH_CLOCK = "com.example.widget.ACTION_REFRESH_CLOCK"
+
+        fun requestUpdate(context: Context) {
+            val intent = Intent(context, OneClockWidgetProvider::class.java).apply {
+                action = ACTION_REFRESH_CLOCK
+            }
+            context.sendBroadcast(intent)
+        }
+
+        private fun createRefreshPendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, OneClockWidgetProvider::class.java).apply {
+                action = ACTION_REFRESH_CLOCK
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                1001,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun scheduleNextMinuteRefresh(context: Context) {
+            val alarmMgr = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val cal = Calendar.getInstance().apply {
+                add(Calendar.MINUTE, 1)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            alarmMgr.setAndAllowWhileIdle(
+                AlarmManager.RTC,
+                cal.timeInMillis,
+                createRefreshPendingIntent(context)
+            )
+        }
+    }
+}
