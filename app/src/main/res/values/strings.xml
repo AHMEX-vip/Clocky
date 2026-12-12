@@ -20,7 +20,8 @@
     <string name="label_italic_slant">Italic Slant</string>
     <string name="label_texture_material">Material Texture</string>
     <string name="label_texture_target">Apply Texture To</string>
-    <string name="label_blur_intensity">Backdrop Blur</string>
+    <string name="label_blur_intensity">Clock Blur</string>
+    <string name="label_chromatic_prism">Prism Refraction</string>
     <string name="label_translucency">Translucency</string>
     <string name="label_specular_rim">Specular Rim</string>
     <string name="label_mineral_grain">Mica Grain</string>
@@ -47,5 +48,6 @@
     <string name="cd_clock_preview">Live simulated One UI clock preview</string>
     <string name="label_show_am_pm">Show AM / PM</string>
     <string name="label_clear_clock_mode">Clear Clock Only (Hide All Extras)</string>
-    <string name="widget_description">Custom One UI clock with TTF/OTF fonts, glyph width, and Solid/Glass/Mica textures</string>
+    <string name="label_app_ui_style">App UI Style</string>
+    <string name="widget_description">Custom One UI clock with TTF/OTF fonts, glyph width, and Solid/Liquid Glass/Mica textures</string>
 </resources>

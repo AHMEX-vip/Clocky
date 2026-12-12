@@ -49,7 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -57,6 +56,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.FontManager
+import com.example.model.AppUiStyle
 import com.example.model.ClockConfig
 import com.example.model.ClockFontItem
 import com.example.model.ClockLayoutStyle
@@ -92,15 +93,45 @@ import kotlin.math.roundToInt
 @Composable
 fun OneUiTabBar(
     selectedTab: EditorTab,
+    uiStyle: AppUiStyle,
     onSelectTab: (EditorTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
+    val isGlassUi = uiStyle == AppUiStyle.LIQUID_GLASS
+    val barModifier = if (isGlassUi) {
+        modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.06f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.12f),
+                        Color(0xFF7BB8FF).copy(alpha = 0.45f)
+                    )
+                ),
+                shape = CircleShape
+            )
+            .padding(4.dp)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+    }
+
+    Row(
+        modifier = barModifier,
+        horizontalArrangement = Arrangement.spacedBy(if (isGlassUi) 4.dp else 8.dp)
     ) {
         EditorTab.entries.forEach { tab ->
             val selected = tab == selectedTab
@@ -114,38 +145,91 @@ fun OneUiTabBar(
                 EditorTab.STYLE -> stringResource(R.string.tab_texture)
                 EditorTab.LAYOUT -> stringResource(R.string.tab_layout)
             }
-            Surface(
-                shape = CircleShape,
-                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                ),
-                modifier = Modifier
-                    .height(44.dp)
-                    .clip(CircleShape)
-                    .clickable { onSelectTab(tab) }
-                    .testTag("tab_${tab.name.lowercase()}")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+
+            if (isGlassUi) {
+                val pillBg = if (selected) {
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.30f),
+                            Color(0xFF7BB8FF).copy(alpha = 0.22f)
+                        )
+                    )
+                } else {
+                    Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                }
+                val pillBorder = if (selected) {
+                    BorderStroke(0.9.dp, Color.White.copy(alpha = 0.65f))
+                } else null
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(CircleShape)
+                        .background(pillBg)
+                        .then(if (pillBorder != null) Modifier.border(pillBorder, CircleShape) else Modifier)
+                        .clickable { onSelectTab(tab) }
+                        .testTag("tab_${tab.name.lowercase()}"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) Color.White else Color.White.copy(alpha = 0.70f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = CircleShape,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(CircleShape)
+                        .clickable { onSelectTab(tab) }
+                        .testTag("tab_${tab.name.lowercase()}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -163,6 +247,7 @@ fun CustomizationPanelBody(
     onScanSystemFonts: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isGlassUi = uiState.config.appUiStyle == AppUiStyle.LIQUID_GLASS
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -173,6 +258,7 @@ fun CustomizationPanelBody(
             EditorTab.TYPOGRAPHY -> TypographyTabContent(
                 uiState = uiState,
                 fontManager = fontManager,
+                isGlassUi = isGlassUi,
                 onUpdateConfig = onUpdateConfig,
                 onSelectFont = onSelectFont,
                 onDeleteImportedFont = onDeleteImportedFont,
@@ -181,10 +267,12 @@ fun CustomizationPanelBody(
             )
             EditorTab.STYLE -> StyleAndColorTabContent(
                 config = uiState.config,
+                isGlassUi = isGlassUi,
                 onUpdateConfig = onUpdateConfig
             )
             EditorTab.LAYOUT -> LayoutTabContent(
                 config = uiState.config,
+                isGlassUi = isGlassUi,
                 onUpdateConfig = onUpdateConfig
             )
         }
@@ -196,42 +284,87 @@ fun CustomizationPanelBody(
 private fun OneUiSectionCard(
     title: String,
     subtitle: String? = null,
+    isGlassUi: Boolean,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+    val shape = MaterialTheme.shapes.large
+    val titleColor = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+    val subColor = if (isGlassUi) Color.White.copy(alpha = 0.68f) else MaterialTheme.colorScheme.onSurfaceVariant
+
+    if (isGlassUi) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color(0xFF7BB8FF).copy(alpha = 0.08f)
                         )
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.45f),
+                            Color.White.copy(alpha = 0.10f),
+                            Color(0xFF7BB8FF).copy(alpha = 0.35f)
+                        )
+                    ),
+                    shape = shape
+                )
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = title, style = MaterialTheme.typography.titleMedium, color = titleColor)
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = subColor)
+                        }
                     }
+                    trailing?.invoke()
                 }
-                trailing?.invoke()
+                content()
             }
-            content()
+        }
+    } else {
+        Surface(
+            shape = shape,
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = title, style = MaterialTheme.typography.titleMedium, color = titleColor)
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = subColor)
+                        }
+                    }
+                    trailing?.invoke()
+                }
+                content()
+            }
         }
     }
 }
@@ -241,6 +374,7 @@ private fun OneUiSectionCard(
 private fun TypographyTabContent(
     uiState: ClockStudioUiState,
     fontManager: FontManager,
+    isGlassUi: Boolean,
     onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit,
     onSelectFont: (ClockFontItem) -> Unit,
     onDeleteImportedFont: (ClockFontItem) -> Unit,
@@ -251,7 +385,8 @@ private fun TypographyTabContent(
 
     OneUiSectionCard(
         title = "Clock Font Library",
-        subtitle = "Import .ttf / .otf files or pick from Studio & Samsung system fonts"
+        subtitle = "Import .ttf / .otf files or pick from Studio & Samsung system fonts",
+        isGlassUi = isGlassUi
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -308,6 +443,7 @@ private fun TypographyTabContent(
                 FontPreviewChipCard(
                     font = font,
                     selected = font.id == config.fontId,
+                    isGlassUi = isGlassUi,
                     fontManager = fontManager,
                     onSelect = { onSelectFont(font) },
                     onDelete = if (font.sourceType == FontSourceType.IMPORTED_FILE) {
@@ -321,6 +457,7 @@ private fun TypographyTabContent(
     OneUiSectionCard(
         title = stringResource(R.string.label_font_width),
         subtitle = "Stretches or condenses glyph outlines inside a fixed clock frame",
+        isGlassUi = isGlassUi,
         trailing = {
             IconButton(
                 onClick = { onUpdateConfig { it.copy(fontWidthPercent = 100f) } },
@@ -331,7 +468,7 @@ private fun TypographyTabContent(
                 Icon(
                     imageVector = Icons.Default.RestartAlt,
                     contentDescription = stringResource(R.string.cd_reset_width),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = if (isGlassUi) Color(0xFF7BB8FF) else MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -344,19 +481,20 @@ private fun TypographyTabContent(
             val activeSupportsVar = uiState.activeFont?.supportsVariableWidth == true
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                color = if (isGlassUi) Color.White.copy(alpha = 0.14f)
+                else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
             ) {
                 Text(
                     text = if (activeSupportsVar) "Variable wdth + Glyph Axis" else "Vector Glyph Scale",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
             Text(
                 text = "${config.fontWidthPercent.roundToInt()}%",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = if (isGlassUi) Color(0xFF7BB8FF) else MaterialTheme.colorScheme.primary
             )
         }
 
@@ -394,13 +532,15 @@ private fun TypographyTabContent(
 
     OneUiSectionCard(
         title = "Typography Fine-Tuning",
-        subtitle = "Weight, size, tracking, and italic slant"
+        subtitle = "Weight, size, tracking, and italic slant",
+        isGlassUi = isGlassUi
     ) {
         LabeledSliderRow(
             label = stringResource(R.string.label_font_weight),
             valueText = "${config.fontWeight}",
             value = config.fontWeight.toFloat(),
             range = 100f..900f,
+            isGlassUi = isGlassUi,
             onValueChange = { v -> onUpdateConfig { it.copy(fontWeight = (v / 50f).roundToInt() * 50) } },
             testTag = "font_weight_slider"
         )
@@ -410,6 +550,7 @@ private fun TypographyTabContent(
             valueText = "${config.fontSizeSp.roundToInt()} sp",
             value = config.fontSizeSp,
             range = 48f..136f,
+            isGlassUi = isGlassUi,
             onValueChange = { v -> onUpdateConfig { it.copy(fontSizeSp = v) } },
             testTag = "font_size_slider"
         )
@@ -419,6 +560,7 @@ private fun TypographyTabContent(
             valueText = "${config.letterSpacingSp.roundToInt()}",
             value = config.letterSpacingSp,
             range = -8f..24f,
+            isGlassUi = isGlassUi,
             onValueChange = { v -> onUpdateConfig { it.copy(letterSpacingSp = v) } },
             testTag = "letter_spacing_slider"
         )
@@ -426,6 +568,7 @@ private fun TypographyTabContent(
         OneUiSwitchRow(
             title = stringResource(R.string.label_italic_slant),
             checked = config.isItalic,
+            isGlassUi = isGlassUi,
             onCheckedChange = { checked -> onUpdateConfig { it.copy(isItalic = checked) } },
             testTag = "italic_switch"
         )
@@ -436,24 +579,36 @@ private fun TypographyTabContent(
 private fun FontPreviewChipCard(
     font: ClockFontItem,
     selected: Boolean,
+    isGlassUi: Boolean,
     fontManager: FontManager,
     onSelect: () -> Unit,
     onDelete: (() -> Unit)?
 ) {
     val typeface = remember(font.id) { fontManager.resolveBaseTypeface(font) }
-    val textColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-    else MaterialTheme.colorScheme.onSurface
+    val textColor = when {
+        isGlassUi -> Color.White
+        selected -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     val samplePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+
+    val cardBg = when {
+        isGlassUi && selected -> Color.White.copy(alpha = 0.24f)
+        isGlassUi -> Color.White.copy(alpha = 0.08f)
+        selected -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    }
+    val cardBorder = when {
+        isGlassUi && selected -> BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f))
+        isGlassUi -> BorderStroke(0.9.dp, Color.White.copy(alpha = 0.25f))
+        selected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+    }
 
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-        ),
+        color = cardBg,
+        border = cardBorder,
         modifier = Modifier
             .width(142.dp)
             .clip(MaterialTheme.shapes.medium)
@@ -472,13 +627,14 @@ private fun FontPreviewChipCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        color = if (isGlassUi) Color.White.copy(alpha = 0.16f)
+                        else if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                         else MaterialTheme.colorScheme.surface
                     ) {
                         Text(
                             text = if (font.supportsVariableWidth) "VAR" else font.sourceType.badge,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) MaterialTheme.colorScheme.primary
+                            color = if (isGlassUi) Color.White else if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
@@ -487,7 +643,7 @@ private fun FontPreviewChipCard(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(R.string.cd_delete_font),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = textColor.copy(alpha = 0.75f),
                             modifier = Modifier
                                 .size(20.dp)
                                 .clip(CircleShape)
@@ -506,10 +662,10 @@ private fun FontPreviewChipCard(
                     samplePaint.typeface = typeface
                     samplePaint.textSize = samplePx
                     samplePaint.color = textColor.toArgb()
-                    samplePaint.textAlign = Paint.Align.LEFT
+                    samplePaint.textAlign = Paint.Align.CENTER
                     val fm = samplePaint.fontMetrics
                     val y = size.height / 2f - (fm.ascent + fm.descent) / 2f
-                    drawContext.canvas.nativeCanvas.drawText("12:08", 0f, y, samplePaint)
+                    drawContext.canvas.nativeCanvas.drawText("12:08", size.width / 2f, y, samplePaint)
                 }
 
                 Text(
@@ -527,6 +683,7 @@ private fun FontPreviewChipCard(
 @Composable
 private fun StyleAndColorTabContent(
     config: ClockConfig,
+    isGlassUi: Boolean,
     onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit
 ) {
     var editingPrimaryColor by remember { mutableStateOf<Boolean?>(null) }
@@ -548,7 +705,8 @@ private fun StyleAndColorTabContent(
 
     OneUiSectionCard(
         title = stringResource(R.string.label_texture_material),
-        subtitle = "Choose Solid pigment, frosted Glass finish, or tactile Mica"
+        subtitle = "Solid pigment, iPhone-inspired Liquid Glass, or tactile Mica",
+        isGlassUi = isGlassUi
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -556,15 +714,22 @@ private fun StyleAndColorTabContent(
         ) {
             ClockTextureType.entries.forEach { texture ->
                 val selected = config.textureType == texture
+                val cardBg = when {
+                    isGlassUi && selected -> Color.White.copy(alpha = 0.24f)
+                    isGlassUi -> Color.White.copy(alpha = 0.08f)
+                    selected -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                }
+                val border = when {
+                    isGlassUi && selected -> BorderStroke(1.6.dp, Color.White.copy(alpha = 0.85f))
+                    isGlassUi -> BorderStroke(0.9.dp, Color.White.copy(alpha = 0.22f))
+                    selected -> BorderStroke(1.75.dp, MaterialTheme.colorScheme.primary)
+                    else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                }
                 Surface(
                     shape = MaterialTheme.shapes.medium,
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    border = BorderStroke(
-                        width = if (selected) 1.75.dp else 1.dp,
-                        color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                    ),
+                    color = cardBg,
+                    border = border,
                     modifier = Modifier
                         .weight(1f)
                         .clip(MaterialTheme.shapes.medium)
@@ -572,16 +737,18 @@ private fun StyleAndColorTabContent(
                         .testTag("texture_${texture.name.lowercase()}")
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TexturePreviewSwatch(texture = texture)
                         Text(
                             text = texture.label,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isGlassUi) Color.White else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -591,13 +758,13 @@ private fun StyleAndColorTabContent(
         Text(
             text = config.textureType.description,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (isGlassUi) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Text(
             text = stringResource(R.string.label_texture_target),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface
+            color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
         )
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             TextureTarget.entries.forEachIndexed { idx, target ->
@@ -618,18 +785,21 @@ private fun StyleAndColorTabContent(
 
     OneUiSectionCard(
         title = "Clock Pigment & Gradient",
-        subtitle = "Pick One UI dynamic tones or any custom hex color"
+        subtitle = "Pick One UI dynamic tones or any custom hex color",
+        isGlassUi = isGlassUi
     ) {
         OneUiSwitchRow(
             title = stringResource(R.string.label_use_gradient),
             checked = config.useGradient,
+            isGlassUi = isGlassUi,
             onCheckedChange = { checked -> onUpdateConfig { it.copy(useGradient = checked) } },
             testTag = "gradient_switch"
         )
 
         Text(
             text = stringResource(R.string.label_digit_color),
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge,
+            color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
         )
         SwatchSelectorRow(
             swatches = colorSwatches,
@@ -642,7 +812,8 @@ private fun StyleAndColorTabContent(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = stringResource(R.string.label_secondary_color),
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
                 )
                 SwatchSelectorRow(
                     swatches = colorSwatches,
@@ -656,13 +827,39 @@ private fun StyleAndColorTabContent(
 
     OneUiSectionCard(
         title = "Surface & Material Optics",
-        subtitle = "Fine-tune translucency, rim highlight, grain, and shadow"
+        subtitle = "Fine-tune blur, prism refraction, translucency, specular meniscus, and shadow",
+        isGlassUi = isGlassUi
     ) {
+        AnimatedVisibility(visible = config.textureType != ClockTextureType.SOLID) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_blur_intensity),
+                valueText = "${config.blurRadiusDp.roundToInt()} dp",
+                value = config.blurRadiusDp,
+                range = 0f..24f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(blurRadiusDp = v) } },
+                testTag = "blur_slider"
+            )
+        }
+
+        AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_chromatic_prism),
+                valueText = "${(config.chromaticDispersion * 100).roundToInt()}%",
+                value = config.chromaticDispersion,
+                range = 0f..1f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(chromaticDispersion = v) } },
+                testTag = "prism_slider"
+            )
+        }
+
         LabeledSliderRow(
             label = stringResource(R.string.label_translucency),
             valueText = "${(config.translucency * 100).roundToInt()}%",
             value = config.translucency,
             range = 0.15f..1.0f,
+            isGlassUi = isGlassUi,
             onValueChange = { v -> onUpdateConfig { it.copy(translucency = v) } },
             testTag = "translucency_slider"
         )
@@ -672,6 +869,7 @@ private fun StyleAndColorTabContent(
             valueText = "${(config.specularRim * 100).roundToInt()}%",
             value = config.specularRim,
             range = 0f..1f,
+            isGlassUi = isGlassUi,
             onValueChange = { v -> onUpdateConfig { it.copy(specularRim = v) } },
             testTag = "specular_slider"
         )
@@ -682,6 +880,7 @@ private fun StyleAndColorTabContent(
                 valueText = "${(config.mineralGrain * 100).roundToInt()}%",
                 value = config.mineralGrain,
                 range = 0f..1f,
+                isGlassUi = isGlassUi,
                 onValueChange = { v -> onUpdateConfig { it.copy(mineralGrain = v) } },
                 testTag = "grain_slider"
             )
@@ -692,6 +891,7 @@ private fun StyleAndColorTabContent(
             valueText = "${(config.shadowDepth * 100).roundToInt()}%",
             value = config.shadowDepth,
             range = 0f..1f,
+            isGlassUi = isGlassUi,
             onValueChange = { v -> onUpdateConfig { it.copy(shadowDepth = v) } },
             testTag = "shadow_slider"
         )
@@ -702,6 +902,7 @@ private fun StyleAndColorTabContent(
                 valueText = "${config.cardCornerRadiusDp.roundToInt()} dp",
                 value = config.cardCornerRadiusDp,
                 range = 8f..48f,
+                isGlassUi = isGlassUi,
                 onValueChange = { v -> onUpdateConfig { it.copy(cardCornerRadiusDp = v) } },
                 testTag = "corner_radius_slider"
             )
@@ -739,10 +940,18 @@ private fun TexturePreviewSwatch(texture: ClockTextureType) {
                     ClockTextureType.GLASS -> Modifier
                         .background(
                             Brush.linearGradient(
-                                listOf(Color.White.copy(alpha = 0.45f), Color(0xFF60A5FA).copy(alpha = 0.2f))
+                                0.0f to Color.White.copy(alpha = 0.42f),
+                                0.48f to Color.White.copy(alpha = 0.08f),
+                                1.0f to Color(0xFF60A5FA).copy(alpha = 0.34f)
                             )
                         )
-                        .border(1.5.dp, Color.White.copy(alpha = 0.85f), shape)
+                        .border(
+                            1.5.dp,
+                            Brush.linearGradient(
+                                listOf(Color.White.copy(alpha = 0.95f), Color(0xFF7BB8FF).copy(alpha = 0.6f))
+                            ),
+                            shape
+                        )
                     ClockTextureType.MICA -> Modifier
                         .background(
                             Brush.radialGradient(
@@ -824,11 +1033,35 @@ private fun SwatchSelectorRow(
 @Composable
 private fun LayoutTabContent(
     config: ClockConfig,
+    isGlassUi: Boolean,
     onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit
 ) {
     OneUiSectionCard(
+        title = stringResource(R.string.label_app_ui_style),
+        subtitle = "Switch the app interface between Material 3 and iOS-style Liquid Glass",
+        isGlassUi = isGlassUi
+    ) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            AppUiStyle.entries.forEachIndexed { idx, style ->
+                SegmentedButton(
+                    selected = config.appUiStyle == style,
+                    onClick = { onUpdateConfig { it.copy(appUiStyle = style) } },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = idx,
+                        count = AppUiStyle.entries.size
+                    ),
+                    modifier = Modifier.testTag("ui_style_${style.name.lowercase()}")
+                ) {
+                    Text(style.label, maxLines = 1)
+                }
+            }
+        }
+    }
+
+    OneUiSectionCard(
         title = stringResource(R.string.label_clock_layout),
-        subtitle = "Switch between Samsung One UI Lockscreen & Desk styles"
+        subtitle = "Switch between One UI Lockscreen & Desk clock styles",
+        isGlassUi = isGlassUi
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ClockLayoutStyle.entries.chunked(2).forEach { pair ->
@@ -838,15 +1071,22 @@ private fun LayoutTabContent(
                 ) {
                     pair.forEach { layout ->
                         val selected = config.layoutStyle == layout
+                        val cardBg = when {
+                            isGlassUi && selected -> Color.White.copy(alpha = 0.24f)
+                            isGlassUi -> Color.White.copy(alpha = 0.08f)
+                            selected -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        }
+                        val border = when {
+                            isGlassUi && selected -> BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f))
+                            isGlassUi -> BorderStroke(0.9.dp, Color.White.copy(alpha = 0.22f))
+                            selected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        }
                         Surface(
                             shape = MaterialTheme.shapes.medium,
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            border = BorderStroke(
-                                width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                            ),
+                            color = cardBg,
+                            border = border,
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(MaterialTheme.shapes.medium)
@@ -861,20 +1101,20 @@ private fun LayoutTabContent(
                                 Icon(
                                     imageVector = Icons.Default.Schedule,
                                     contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.primary
+                                    tint = if (isGlassUi) Color.White else if (selected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Column {
                                     Text(
                                         text = layout.label,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = if (isGlassUi) Color.White else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                                         else MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = layout.subtitle,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isGlassUi) Color.White.copy(alpha = 0.68f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -889,17 +1129,20 @@ private fun LayoutTabContent(
 
     OneUiSectionCard(
         title = "Clock Format & Details",
-        subtitle = "One UI clock behavior, AM/PM, clear mode, and AOD shift"
+        subtitle = "Clock behavior, AM/PM, clear mode, and AOD shift",
+        isGlassUi = isGlassUi
     ) {
         OneUiSwitchRow(
             title = stringResource(R.string.label_clear_clock_mode),
             checked = config.clearClockMode,
+            isGlassUi = isGlassUi,
             onCheckedChange = { v -> onUpdateConfig { it.copy(clearClockMode = v) } },
             testTag = "switch_clear_clock_mode"
         )
         OneUiSwitchRow(
             title = stringResource(R.string.label_time_format),
             checked = config.is24Hour,
+            isGlassUi = isGlassUi,
             onCheckedChange = { v -> onUpdateConfig { it.copy(is24Hour = v) } },
             testTag = "switch_24h"
         )
@@ -907,6 +1150,7 @@ private fun LayoutTabContent(
             OneUiSwitchRow(
                 title = stringResource(R.string.label_show_am_pm),
                 checked = config.showAmPm,
+                isGlassUi = isGlassUi,
                 onCheckedChange = { v -> onUpdateConfig { it.copy(showAmPm = v) } },
                 testTag = "switch_am_pm"
             )
@@ -916,12 +1160,14 @@ private fun LayoutTabContent(
                 OneUiSwitchRow(
                     title = stringResource(R.string.label_show_seconds),
                     checked = config.showSeconds,
+                    isGlassUi = isGlassUi,
                     onCheckedChange = { v -> onUpdateConfig { it.copy(showSeconds = v) } },
                     testTag = "switch_seconds"
                 )
                 OneUiSwitchRow(
                     title = stringResource(R.string.label_show_date),
                     checked = config.showDate,
+                    isGlassUi = isGlassUi,
                     onCheckedChange = { v -> onUpdateConfig { it.copy(showDate = v) } },
                     testTag = "switch_date"
                 )
@@ -930,18 +1176,21 @@ private fun LayoutTabContent(
         OneUiSwitchRow(
             title = stringResource(R.string.label_blink_colon),
             checked = config.pulseSeparator,
+            isGlassUi = isGlassUi,
             onCheckedChange = { v -> onUpdateConfig { it.copy(pulseSeparator = v) } },
             testTag = "switch_pulse"
         )
         OneUiSwitchRow(
             title = stringResource(R.string.label_leading_zero),
             checked = config.leadingZero,
+            isGlassUi = isGlassUi,
             onCheckedChange = { v -> onUpdateConfig { it.copy(leadingZero = v) } },
             testTag = "switch_leading_zero"
         )
         OneUiSwitchRow(
             title = stringResource(R.string.label_aod_burn_in_shift),
             checked = config.aodPixelShift,
+            isGlassUi = isGlassUi,
             onCheckedChange = { v -> onUpdateConfig { it.copy(aodPixelShift = v) } },
             testTag = "switch_aod_shift"
         )
@@ -954,6 +1203,7 @@ private fun LabeledSliderRow(
     valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
+    isGlassUi: Boolean,
     onValueChange: (Float) -> Unit,
     testTag: String
 ) {
@@ -966,12 +1216,12 @@ private fun LabeledSliderRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = if (isGlassUi) Color(0xFF7BB8FF) else MaterialTheme.colorScheme.primary
             )
         }
         Slider(
@@ -979,8 +1229,10 @@ private fun LabeledSliderRow(
             onValueChange = onValueChange,
             valueRange = range,
             colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary
+                thumbColor = if (isGlassUi) Color.White else MaterialTheme.colorScheme.primary,
+                activeTrackColor = if (isGlassUi) Color(0xFF7BB8FF) else MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = if (isGlassUi) Color.White.copy(alpha = 0.22f)
+                else MaterialTheme.colorScheme.surfaceVariant
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -993,6 +1245,7 @@ private fun LabeledSliderRow(
 private fun OneUiSwitchRow(
     title: String,
     checked: Boolean,
+    isGlassUi: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String
 ) {
@@ -1008,12 +1261,21 @@ private fun OneUiSwitchRow(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            colors = if (isGlassUi) {
+                SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color(0xFF34C759),
+                    uncheckedThumbColor = Color.White.copy(alpha = 0.85f),
+                    uncheckedTrackColor = Color.White.copy(alpha = 0.18f),
+                    uncheckedBorderColor = Color.White.copy(alpha = 0.4f)
+                )
+            } else SwitchDefaults.colors(),
             modifier = Modifier.testTag(testTag)
         )
     }

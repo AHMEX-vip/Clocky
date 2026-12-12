@@ -1,5 +1,10 @@
 package com.example.model
 
+enum class AppUiStyle(val label: String) {
+    MATERIAL_3("Material 3"),
+    LIQUID_GLASS("Liquid Glass")
+}
+
 enum class ClockLayoutStyle(val label: String, val subtitle: String) {
     STACKED("Stacked", "One UI Lockscreen"),
     INLINE("Inline", "Classic Horizontal"),
@@ -9,7 +14,7 @@ enum class ClockLayoutStyle(val label: String, val subtitle: String) {
 
 enum class ClockTextureType(val label: String, val description: String) {
     SOLID("Solid", "Crisp opaque pigment & sharp contrast"),
-    GLASS("Glass", "Translucent frosted finish with specular rim"),
+    GLASS("Liquid Glass", "iPhone-inspired crystal refraction & specular rim"),
     MICA("Mica", "Satin ambient tint & crystalline grain")
 }
 
@@ -37,6 +42,7 @@ data class ClockFontItem(
 )
 
 data class ClockConfig(
+    val appUiStyle: AppUiStyle = AppUiStyle.MATERIAL_3,
     val fontId: String = "bundled_roboto_flex",
     val fontWidthPercent: Float = 100f,
     val fontWeight: Int = 650,
@@ -45,8 +51,10 @@ data class ClockConfig(
     val isItalic: Boolean = false,
     val textureType: ClockTextureType = ClockTextureType.GLASS,
     val textureTarget: TextureTarget = TextureTarget.DIGITS,
+    val blurRadiusDp: Float = 6f,
     val translucency: Float = 0.85f,
-    val specularRim: Float = 0.70f,
+    val specularRim: Float = 0.85f,
+    val chromaticDispersion: Float = 0.55f,
     val mineralGrain: Float = 0.35f,
     val shadowDepth: Float = 0.45f,
     val cardCornerRadiusDp: Float = 32f,

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AppUiStyle
 import com.example.model.ClockConfig
 import com.example.model.ClockFontItem
 import com.example.model.ClockLayoutStyle
@@ -135,6 +136,7 @@ class ClockPreferencesRepository(private val context: Context) {
     )
 
     private fun serializeConfig(c: ClockConfig): JSONObject = JSONObject().apply {
+        put("appUiStyle", c.appUiStyle.name)
         put("fontId", c.fontId)
         put("fontWidthPercent", c.fontWidthPercent.toDouble())
         put("fontWeight", c.fontWeight)
@@ -143,8 +145,10 @@ class ClockPreferencesRepository(private val context: Context) {
         put("isItalic", c.isItalic)
         put("textureType", c.textureType.name)
         put("textureTarget", c.textureTarget.name)
+        put("blurRadiusDp", c.blurRadiusDp.toDouble())
         put("translucency", c.translucency.toDouble())
         put("specularRim", c.specularRim.toDouble())
+        put("chromaticDispersion", c.chromaticDispersion.toDouble())
         put("mineralGrain", c.mineralGrain.toDouble())
         put("shadowDepth", c.shadowDepth.toDouble())
         put("cardCornerRadiusDp", c.cardCornerRadiusDp.toDouble())
@@ -167,6 +171,7 @@ class ClockPreferencesRepository(private val context: Context) {
         val o = JSONObject(raw)
         val def = ClockConfig()
         ClockConfig(
+            appUiStyle = enumOrDefault(o.optString("appUiStyle"), def.appUiStyle),
             fontId = o.optString("fontId", def.fontId),
             fontWidthPercent = o.optDouble("fontWidthPercent", def.fontWidthPercent.toDouble()).toFloat(),
             fontWeight = o.optInt("fontWeight", def.fontWeight),
@@ -175,8 +180,10 @@ class ClockPreferencesRepository(private val context: Context) {
             isItalic = o.optBoolean("isItalic", def.isItalic),
             textureType = enumOrDefault(o.optString("textureType"), def.textureType),
             textureTarget = enumOrDefault(o.optString("textureTarget"), def.textureTarget),
+            blurRadiusDp = o.optDouble("blurRadiusDp", def.blurRadiusDp.toDouble()).toFloat(),
             translucency = o.optDouble("translucency", def.translucency.toDouble()).toFloat(),
             specularRim = o.optDouble("specularRim", def.specularRim.toDouble()).toFloat(),
+            chromaticDispersion = o.optDouble("chromaticDispersion", def.chromaticDispersion.toDouble()).toFloat(),
             mineralGrain = o.optDouble("mineralGrain", def.mineralGrain.toDouble()).toFloat(),
             shadowDepth = o.optDouble("shadowDepth", def.shadowDepth.toDouble()).toFloat(),
             cardCornerRadiusDp = o.optDouble("cardCornerRadiusDp", def.cardCornerRadiusDp.toDouble()).toFloat(),
