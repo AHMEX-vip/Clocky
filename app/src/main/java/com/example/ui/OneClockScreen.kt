@@ -231,7 +231,7 @@ fun OneClockScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                             )
 
-                            val stageHeight = (containerHeight * 0.34f).coerceIn(210.dp, 330.dp)
+                            val stageHeight = (containerHeight * 0.36f).coerceIn(220.dp, 360.dp)
                             ClockSimulatorStage(
                                 config = uiState.config,
                                 activeFont = uiState.activeFont,

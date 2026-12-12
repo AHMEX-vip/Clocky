@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -35,8 +36,10 @@ import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.FontDownload
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.GridView
@@ -49,6 +52,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -59,6 +64,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +79,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -545,14 +552,10 @@ private fun TypographyTabContent(
             testTag = "font_weight_slider"
         )
 
-        LabeledSliderRow(
-            label = stringResource(R.string.label_font_size),
-            valueText = "${config.fontSizeSp.roundToInt()} sp",
-            value = config.fontSizeSp,
-            range = 48f..136f,
+        CustomFontSizeControl(
+            fontSizeSp = config.fontSizeSp,
             isGlassUi = isGlassUi,
-            onValueChange = { v -> onUpdateConfig { it.copy(fontSizeSp = v) } },
-            testTag = "font_size_slider"
+            onChangeSize = { newSize -> onUpdateConfig { it.copy(fontSizeSp = newSize) } }
         )
 
         LabeledSliderRow(
@@ -705,14 +708,15 @@ private fun StyleAndColorTabContent(
 
     OneUiSectionCard(
         title = stringResource(R.string.label_texture_material),
-        subtitle = "Solid pigment, iPhone-inspired Liquid Glass, or tactile Mica",
+        subtitle = "Solid, Liquid Glass, Crystal Bevel, Frosted Blur, or Mica",
         isGlassUi = isGlassUi
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            ClockTextureType.entries.forEach { texture ->
+            items(ClockTextureType.entries, key = { it.name }) { texture ->
                 val selected = config.textureType == texture
                 val cardBg = when {
                     isGlassUi && selected -> Color.White.copy(alpha = 0.24f)
@@ -731,7 +735,7 @@ private fun StyleAndColorTabContent(
                     color = cardBg,
                     border = border,
                     modifier = Modifier
-                        .weight(1f)
+                        .width(108.dp)
                         .clip(MaterialTheme.shapes.medium)
                         .clickable { onUpdateConfig { it.copy(textureType = texture) } }
                         .testTag("texture_${texture.name.lowercase()}")
@@ -827,15 +831,15 @@ private fun StyleAndColorTabContent(
 
     OneUiSectionCard(
         title = "Surface & Material Optics",
-        subtitle = "Fine-tune blur, prism refraction, translucency, specular meniscus, and shadow",
+        subtitle = "Fine-tune translucency, prism refraction, specular rim, frost, and shadow",
         isGlassUi = isGlassUi
     ) {
-        AnimatedVisibility(visible = config.textureType != ClockTextureType.SOLID) {
+        AnimatedVisibility(visible = config.textureType == ClockTextureType.BLUR) {
             LabeledSliderRow(
                 label = stringResource(R.string.label_blur_intensity),
                 valueText = "${config.blurRadiusDp.roundToInt()} dp",
                 value = config.blurRadiusDp,
-                range = 0f..24f,
+                range = 2f..28f,
                 isGlassUi = isGlassUi,
                 onValueChange = { v -> onUpdateConfig { it.copy(blurRadiusDp = v) } },
                 testTag = "blur_slider"
@@ -952,6 +956,28 @@ private fun TexturePreviewSwatch(texture: ClockTextureType) {
                             ),
                             shape
                         )
+                    ClockTextureType.LIQUID_BEVEL -> Modifier
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color(0xFF0A0F18), Color(0xFF1E293B), Color(0xFF475569))
+                            )
+                        )
+                        .border(
+                            1.6.dp,
+                            Brush.linearGradient(
+                                0.0f to Color.White,
+                                0.45f to Color.White.copy(alpha = 0.22f),
+                                1.0f to Color.White.copy(alpha = 0.92f)
+                            ),
+                            shape
+                        )
+                    ClockTextureType.BLUR -> Modifier
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color.White.copy(alpha = 0.42f), Color(0xFF60A5FA).copy(alpha = 0.28f), Color(0xFF0F172A))
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.32f), shape)
                     ClockTextureType.MICA -> Modifier
                         .background(
                             Brush.radialGradient(
@@ -966,12 +992,133 @@ private fun TexturePreviewSwatch(texture: ClockTextureType) {
         Icon(
             imageVector = when (texture) {
                 ClockTextureType.SOLID -> Icons.Default.ColorLens
-                ClockTextureType.GLASS -> Icons.Default.BlurOn
+                ClockTextureType.GLASS -> Icons.Default.AutoAwesome
+                ClockTextureType.LIQUID_BEVEL -> Icons.Default.Diamond
+                ClockTextureType.BLUR -> Icons.Default.BlurOn
                 ClockTextureType.MICA -> Icons.Default.AutoAwesome
             },
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun CustomFontSizeControl(
+    fontSizeSp: Float,
+    isGlassUi: Boolean,
+    onChangeSize: (Float) -> Unit
+) {
+    var textValue by remember { mutableStateOf(fontSizeSp.roundToInt().toString()) }
+    LaunchedEffect(fontSizeSp) {
+        val currentParsed = textValue.toFloatOrNull()
+        if (currentParsed == null || kotlin.math.abs(currentParsed - fontSizeSp) >= 1f) {
+            textValue = fontSizeSp.roundToInt().toString()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.label_font_size),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "${fontSizeSp.roundToInt()} sp",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isGlassUi) Color(0xFF7BB8FF) else MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IconButton(
+                onClick = { onChangeSize((fontSizeSp - 12f).coerceAtLeast(12f)) },
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isGlassUi) Color.White.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    .testTag("font_size_decrease_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Remove,
+                    contentDescription = "Decrease font size",
+                    tint = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            OutlinedTextField(
+                value = textValue,
+                onValueChange = { raw ->
+                    val filtered = raw.filter { it.isDigit() || it == '.' }.take(6)
+                    textValue = filtered
+                    val parsed = filtered.toFloatOrNull()
+                    if (parsed != null && parsed >= 12f) {
+                        onChangeSize(parsed)
+                    }
+                },
+                label = { Text(stringResource(R.string.label_custom_font_size)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = if (isGlassUi) {
+                    OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFF7BB8FF),
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.35f),
+                        focusedLabelColor = Color(0xFF7BB8FF),
+                        unfocusedLabelColor = Color.White.copy(alpha = 0.7f)
+                    )
+                } else OutlinedTextFieldDefaults.colors(),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("font_size_input")
+            )
+
+            IconButton(
+                onClick = { onChangeSize(fontSizeSp + 12f) },
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isGlassUi) Color.White.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    .testTag("font_size_increase_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Increase font size",
+                    tint = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        Slider(
+            value = fontSizeSp.coerceIn(20f, 320f),
+            onValueChange = onChangeSize,
+            valueRange = 20f..320f,
+            colors = SliderDefaults.colors(
+                thumbColor = if (isGlassUi) Color.White else MaterialTheme.colorScheme.primary,
+                activeTrackColor = if (isGlassUi) Color(0xFF7BB8FF) else MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = if (isGlassUi) Color.White.copy(alpha = 0.22f)
+                else MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("font_size_slider")
         )
     }
 }

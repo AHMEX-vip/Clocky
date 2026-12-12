@@ -8,13 +8,14 @@ enum class AppUiStyle(val label: String) {
 enum class ClockLayoutStyle(val label: String, val subtitle: String) {
     STACKED("Stacked", "One UI Lockscreen"),
     INLINE("Inline", "Classic Horizontal"),
-    EDITORIAL("Editorial", "Split Accent"),
-    ORBITAL("Orbital", "Seconds Ring")
+    HANDS("Hands", "Analog Dial (No Font)")
 }
 
 enum class ClockTextureType(val label: String, val description: String) {
     SOLID("Solid", "Crisp opaque pigment & sharp contrast"),
-    GLASS("Liquid Glass", "iPhone-inspired crystal refraction & specular rim"),
+    GLASS("Liquid Glass", "iPhone crystal refraction, prism & specular rim"),
+    LIQUID_BEVEL("Crystal Bevel", "Smoky iOS glass capsule with bright corner glints"),
+    BLUR("Frosted Blur", "Diffused Gaussian frosted glass texture"),
     MICA("Mica", "Satin ambient tint & crystalline grain")
 }
 
@@ -46,12 +47,12 @@ data class ClockConfig(
     val fontId: String = "bundled_roboto_flex",
     val fontWidthPercent: Float = 100f,
     val fontWeight: Int = 650,
-    val fontSizeSp: Float = 86f,
+    val fontSizeSp: Float = 96f,
     val letterSpacingSp: Float = 0f,
     val isItalic: Boolean = false,
     val textureType: ClockTextureType = ClockTextureType.GLASS,
     val textureTarget: TextureTarget = TextureTarget.DIGITS,
-    val blurRadiusDp: Float = 6f,
+    val blurRadiusDp: Float = 10f,
     val translucency: Float = 0.85f,
     val specularRim: Float = 0.85f,
     val chromaticDispersion: Float = 0.55f,

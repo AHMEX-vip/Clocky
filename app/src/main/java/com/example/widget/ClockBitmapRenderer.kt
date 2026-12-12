@@ -21,7 +21,10 @@ import com.example.model.TextureTarget
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
 
 object ClockBitmapRenderer {
@@ -57,13 +60,15 @@ object ClockBitmapRenderer {
         val hour12 = cal.get(Calendar.HOUR).let { if (it == 0) 12 else it }
         val displayHour = if (config.is24Hour) hour24 else hour12
         val hourText = if (config.leadingZero) String.format(Locale.US, "%02d", displayHour) else displayHour.toString()
-        val minuteText = String.format(Locale.US, "%02d", cal.get(Calendar.MINUTE))
+        val minuteInt = cal.get(Calendar.MINUTE)
+        val minuteText = String.format(Locale.US, "%02d", minuteInt)
+        val secondInt = cal.get(Calendar.SECOND)
+        val secondText = String.format(Locale.US, "%02d", secondInt)
         val amPmText = if (config.is24Hour || !config.showAmPm || config.clearClockMode) {
             ""
         } else if (hour24 < 12) "AM" else "PM"
         val showDateEffective = config.showDate && !config.clearClockMode
         val showSecondsEffective = config.showSeconds && !config.clearClockMode
-        val secondText = String.format(Locale.US, "%02d", cal.get(Calendar.SECOND))
         val dateText = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(cal.time)
 
         val typeface = fontManager.resolveStyledTypeface(
@@ -85,24 +90,25 @@ object ClockBitmapRenderer {
         val secondaryColor = config.secondaryColorHex.toInt()
         val applyDigitTexture = config.textureTarget != TextureTarget.CARD
         val innerPad = 14f
+        val userFontPx = (config.fontSizeSp * density * scaleDown).coerceAtLeast(24f)
 
         when (config.layoutStyle) {
             ClockLayoutStyle.STACKED -> {
                 val topReserve = if (showDateEffective || amPmText.isNotEmpty()) 44f else 10f
                 val availH = (cardRect.height() - topReserve - innerPad * 2).coerceAtLeast(80f)
-                val rowH = availH * 0.46f
+                val rowH = availH * 0.48f
                 val centerX = if (showSecondsEffective) cardRect.centerX() - cardRect.width() * 0.11f else cardRect.centerX()
-                val hourCenterY = cardRect.top + topReserve + rowH * 0.52f
-                val minCenterY = cardRect.top + topReserve + availH - rowH * 0.52f
+                val hourCenterY = cardRect.top + topReserve + rowH * 0.50f
+                val minCenterY = cardRect.top + topReserve + availH - rowH * 0.50f
 
                 drawStyledText(
                     canvas = canvas,
                     text = hourText,
                     centerX = centerX,
                     centerY = hourCenterY,
-                    maxWidth = cardRect.width() * (if (showSecondsEffective) 0.68f else 0.86f),
+                    maxWidth = cardRect.width() * (if (showSecondsEffective) 0.70f else 0.88f),
                     maxHeight = rowH,
-                    baseTextSize = rowH * 0.92f,
+                    baseTextSize = min(userFontPx, rowH * 1.15f),
                     typeface = typeface,
                     glyphScaleX = glyphScaleX,
                     supportsVariableAxes = supportsVariableAxes,
@@ -114,9 +120,9 @@ object ClockBitmapRenderer {
                     text = minuteText,
                     centerX = centerX,
                     centerY = minCenterY,
-                    maxWidth = cardRect.width() * (if (showSecondsEffective) 0.68f else 0.86f),
+                    maxWidth = cardRect.width() * (if (showSecondsEffective) 0.70f else 0.88f),
                     maxHeight = rowH,
-                    baseTextSize = rowH * 0.92f,
+                    baseTextSize = min(userFontPx, rowH * 1.15f),
                     typeface = typeface,
                     glyphScaleX = glyphScaleX,
                     supportsVariableAxes = supportsVariableAxes,
@@ -127,11 +133,11 @@ object ClockBitmapRenderer {
                     drawStyledText(
                         canvas = canvas,
                         text = ":$secondText",
-                        centerX = cardRect.right - cardRect.width() * 0.16f,
+                        centerX = cardRect.right - cardRect.width() * 0.15f,
                         centerY = minCenterY + rowH * 0.12f,
                         maxWidth = cardRect.width() * 0.24f,
-                        maxHeight = rowH * 0.46f,
-                        baseTextSize = rowH * 0.42f,
+                        maxHeight = rowH * 0.48f,
+                        baseTextSize = rowH * 0.44f,
                         typeface = typeface,
                         glyphScaleX = glyphScaleX,
                         supportsVariableAxes = supportsVariableAxes,
@@ -148,7 +154,7 @@ object ClockBitmapRenderer {
                 }
             }
 
-            ClockLayoutStyle.INLINE, ClockLayoutStyle.EDITORIAL -> {
+            ClockLayoutStyle.INLINE -> {
                 val timeStr = if (showSecondsEffective) "$hourText:$minuteText:$secondText" else "$hourText:$minuteText"
                 val bottomReserve = if (showDateEffective || amPmText.isNotEmpty()) 38f else 8f
                 val availH = (cardRect.height() - bottomReserve - innerPad * 2).coerceAtLeast(60f)
@@ -159,9 +165,9 @@ object ClockBitmapRenderer {
                     text = timeStr,
                     centerX = cardRect.centerX(),
                     centerY = targetCenterY,
-                    maxWidth = cardRect.width() * 0.88f,
-                    maxHeight = availH * 0.90f,
-                    baseTextSize = availH * 0.86f,
+                    maxWidth = cardRect.width() * 0.90f,
+                    maxHeight = availH * 0.94f,
+                    baseTextSize = userFontPx,
                     typeface = typeface,
                     glyphScaleX = glyphScaleX,
                     supportsVariableAxes = supportsVariableAxes,
@@ -177,41 +183,219 @@ object ClockBitmapRenderer {
                 }
             }
 
-            ClockLayoutStyle.ORBITAL -> {
-                val radius = min(cardRect.width(), cardRect.height()) * 0.40f
-                val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = 8f
-                    color = adjustAlpha(secondaryColor, 0.72f)
-                }
-                canvas.drawCircle(cardRect.centerX(), cardRect.centerY(), radius, ringPaint)
-                val timeStr = if (showSecondsEffective) "$hourText:$minuteText:$secondText" else "$hourText:$minuteText"
-                drawStyledText(
+            ClockLayoutStyle.HANDS -> {
+                val bottomReserve = if (showDateEffective || amPmText.isNotEmpty()) 34f else 6f
+                val availH = (cardRect.height() - bottomReserve - innerPad * 2).coerceAtLeast(80f)
+                val radius = min(cardRect.width() * 0.44f, availH * 0.47f)
+                val cx = cardRect.centerX()
+                val cy = cardRect.top + innerPad + availH * 0.5f
+
+                drawAnalogClockBitmap(
                     canvas = canvas,
-                    text = timeStr,
-                    centerX = cardRect.centerX(),
-                    centerY = cardRect.centerY(),
-                    maxWidth = radius * 1.56f,
-                    maxHeight = radius * 0.82f,
-                    baseTextSize = radius * 0.56f,
-                    typeface = typeface,
-                    glyphScaleX = glyphScaleX,
-                    supportsVariableAxes = supportsVariableAxes,
+                    cx = cx,
+                    cy = cy,
+                    radius = radius,
+                    hour12 = hour12,
+                    minuteInt = minuteInt,
+                    secondInt = secondInt,
+                    showSeconds = showSecondsEffective,
                     config = config,
                     applyTexture = applyDigitTexture
                 )
+
+                if (showDateEffective || amPmText.isNotEmpty()) {
+                    val meta = listOfNotNull(
+                        if (showDateEffective) dateText else null,
+                        amPmText.ifEmpty { null }
+                    ).joinToString(" • ")
+                    drawMetaText(canvas, meta, cardRect.centerX(), cardRect.bottom - 14f, primaryColor, 20f)
+                }
             }
         }
 
         return bitmap
     }
 
+    private fun drawAnalogClockBitmap(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        hour12: Int,
+        minuteInt: Int,
+        secondInt: Int,
+        showSeconds: Boolean,
+        config: ClockConfig,
+        applyTexture: Boolean
+    ) {
+        val primary = config.primaryColorHex.toInt()
+        val secondary = config.secondaryColorHex.toInt()
+        val texture = if (applyTexture) config.textureType else ClockTextureType.SOLID
+        val alpha = config.translucency.coerceIn(0.2f, 1f)
+        val rim = config.specularRim.coerceIn(0f, 1f)
+        val blurPx = config.blurRadiusDp.coerceIn(2f, 28f)
+
+        val dialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
+        }
+
+        when (texture) {
+            ClockTextureType.SOLID -> {
+                dialPaint.color = adjustAlpha(primary, 0.08f * alpha)
+                canvas.drawCircle(cx, cy, radius, dialPaint)
+                bezelPaint.color = adjustAlpha(primary, 0.42f + rim * 0.45f)
+                canvas.drawCircle(cx, cy, radius, bezelPaint)
+            }
+            ClockTextureType.GLASS -> {
+                dialPaint.shader = LinearGradient(
+                    cx - radius, cy - radius, cx + radius, cy + radius,
+                    intArrayOf(
+                        adjustAlpha(Color.WHITE, 0.18f * alpha),
+                        adjustAlpha(Color.TRANSPARENT, 0f),
+                        adjustAlpha(secondary, 0.18f * alpha)
+                    ),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, radius, dialPaint)
+                bezelPaint.shader = LinearGradient(
+                    cx - radius, cy - radius, cx + radius, cy + radius,
+                    intArrayOf(
+                        adjustAlpha(Color.WHITE, 0.92f * rim),
+                        adjustAlpha(0xFF5CE1FF.toInt(), 0.45f * rim),
+                        adjustAlpha(0xFFC084FC.toInt(), 0.38f * rim),
+                        adjustAlpha(secondary, 0.75f * rim)
+                    ),
+                    floatArrayOf(0f, 0.4f, 0.72f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, radius, bezelPaint)
+            }
+            ClockTextureType.LIQUID_BEVEL -> {
+                dialPaint.shader = RadialGradient(
+                    cx, cy, radius,
+                    intArrayOf(
+                        adjustAlpha(0xFF0A0F18.toInt(), 0.55f * alpha),
+                        adjustAlpha(0xFF1E293B.toInt(), 0.65f * alpha),
+                        adjustAlpha(primary, 0.22f * alpha)
+                    ),
+                    floatArrayOf(0f, 0.72f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, radius, dialPaint)
+                bezelPaint.shader = LinearGradient(
+                    cx - radius, cy - radius, cx + radius, cy + radius,
+                    intArrayOf(
+                        adjustAlpha(Color.WHITE, 0.95f * rim),
+                        adjustAlpha(Color.WHITE, 0.18f * rim),
+                        adjustAlpha(Color.WHITE, 0.82f * rim)
+                    ),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, radius, bezelPaint)
+            }
+            ClockTextureType.BLUR -> {
+                dialPaint.color = adjustAlpha(secondary, 0.22f * alpha)
+                dialPaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                canvas.drawCircle(cx, cy, radius, dialPaint)
+                bezelPaint.color = adjustAlpha(Color.WHITE, 0.34f * rim)
+                canvas.drawCircle(cx, cy, radius, bezelPaint)
+            }
+            ClockTextureType.MICA -> {
+                dialPaint.shader = RadialGradient(
+                    cx, cy, radius,
+                    intArrayOf(
+                        adjustAlpha(secondary, 0.30f * alpha),
+                        adjustAlpha(primary, 0.16f * alpha),
+                        adjustAlpha(0xFF0E1420.toInt(), 0.55f * alpha)
+                    ),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, radius, dialPaint)
+                bezelPaint.color = adjustAlpha(secondary, 0.45f * rim)
+                canvas.drawCircle(cx, cy, radius, bezelPaint)
+            }
+        }
+
+        // 12 precision dial hour markers
+        val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+        for (i in 0 until 12) {
+            val angleRad = (i * 30.0 - 90.0) * (PI / 180.0)
+            val isQuarter = i % 3 == 0
+            val outerR = radius * 0.88f
+            val innerR = radius * (if (isQuarter) 0.72f else 0.79f)
+            tickPaint.color = adjustAlpha(primary, (if (isQuarter) 0.90f else 0.45f) * alpha)
+            tickPaint.strokeWidth = if (isQuarter) 6f else 3.2f
+            canvas.drawLine(
+                cx + (cos(angleRad) * innerR).toFloat(),
+                cy + (sin(angleRad) * innerR).toFloat(),
+                cx + (cos(angleRad) * outerR).toFloat(),
+                cy + (sin(angleRad) * outerR).toFloat(),
+                tickPaint
+            )
+        }
+
+        val handPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeCap = Paint.Cap.ROUND
+            color = adjustAlpha(primary, alpha)
+            if (texture == ClockTextureType.BLUR) {
+                maskFilter = BlurMaskFilter(blurPx * 0.45f, BlurMaskFilter.Blur.NORMAL)
+            }
+        }
+
+        val hourAngleRad = (((hour12 % 12) + minuteInt / 60f) * 30f - 90f) * (PI / 180.0)
+        handPaint.strokeWidth = 12f
+        canvas.drawLine(
+            cx,
+            cy,
+            cx + (cos(hourAngleRad) * radius * 0.50f).toFloat(),
+            cy + (sin(hourAngleRad) * radius * 0.50f).toFloat(),
+            handPaint
+        )
+
+        val minAngleRad = ((minuteInt + secondInt / 60f) * 6f - 90f) * (PI / 180.0)
+        handPaint.strokeWidth = 8f
+        canvas.drawLine(
+            cx,
+            cy,
+            cx + (cos(minAngleRad) * radius * 0.74f).toFloat(),
+            cy + (sin(minAngleRad) * radius * 0.74f).toFloat(),
+            handPaint
+        )
+
+        if (showSeconds) {
+            val secAngleRad = (secondInt * 6f - 90f) * (PI / 180.0)
+            val secPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = 3.5f
+                color = secondary
+            }
+            canvas.drawLine(
+                cx - (cos(secAngleRad) * radius * 0.18f).toFloat(),
+                cy - (sin(secAngleRad) * radius * 0.18f).toFloat(),
+                cx + (cos(secAngleRad) * radius * 0.82f).toFloat(),
+                cy + (sin(secAngleRad) * radius * 0.82f).toFloat(),
+                secPaint
+            )
+        }
+
+        val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (showSeconds) secondary else primary
+        }
+        canvas.drawCircle(cx, cy, 9f, capPaint)
+    }
+
     private fun drawCardBackground(canvas: Canvas, rect: RectF, corner: Float, config: ClockConfig) {
         val primary = config.primaryColorHex.toInt()
         val secondary = config.secondaryColorHex.toInt()
         val alpha = config.translucency.coerceIn(0.2f, 1f)
-        val blurPx = config.blurRadiusDp.coerceIn(0f, 24f) * 1.15f
+        val blurPx = config.blurRadiusDp.coerceIn(2f, 28f) * 1.15f
         val prism = config.chromaticDispersion.coerceIn(0f, 1f)
+        val rim = config.specularRim.coerceIn(0f, 1f)
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
         when (config.textureType) {
@@ -220,20 +404,11 @@ object ClockBitmapRenderer {
                 canvas.drawRoundRect(rect, corner, corner, fillPaint)
             }
             ClockTextureType.GLASS -> {
-                if (blurPx > 1f) {
-                    val frostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.FILL
-                        color = adjustAlpha(secondary, (0.16f + blurPx * 0.004f) * alpha)
-                        maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-                    }
-                    canvas.drawRoundRect(rect, corner, corner, frostPaint)
-                }
-                // iPhone Liquid Glass translucent card body with diagonal sheen + prism tint
                 fillPaint.shader = LinearGradient(
                     rect.left, rect.top, rect.right, rect.bottom,
                     intArrayOf(
                         adjustAlpha(Color.WHITE, 0.24f * alpha),
-                        adjustAlpha(Color.WHITE, 0.05f * alpha),
+                        adjustAlpha(Color.WHITE, 0.04f * alpha),
                         adjustAlpha(0xFF5CE1FF.toInt(), 0.10f * prism * alpha),
                         adjustAlpha(secondary, 0.20f * alpha)
                     ),
@@ -242,15 +417,47 @@ object ClockBitmapRenderer {
                 )
                 canvas.drawRoundRect(rect, corner, corner, fillPaint)
             }
-            ClockTextureType.MICA -> {
-                if (blurPx > 1f) {
-                    val frostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.FILL
-                        color = adjustAlpha(secondary, 0.24f * alpha)
-                        maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-                    }
-                    canvas.drawRoundRect(rect, corner, corner, frostPaint)
+            ClockTextureType.LIQUID_BEVEL -> {
+                fillPaint.shader = RadialGradient(
+                    rect.centerX(), rect.centerY(), rect.width() * 0.7f,
+                    intArrayOf(
+                        adjustAlpha(0xFF0A0F18.toInt(), 0.42f * alpha),
+                        adjustAlpha(0xFF1A2538.toInt(), 0.58f * alpha),
+                        adjustAlpha(primary, 0.18f * alpha)
+                    ),
+                    floatArrayOf(0f, 0.65f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawRoundRect(rect, corner, corner, fillPaint)
+
+                // Soft inward bevel & corner flares
+                val bevelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 18f + rim * 12f
+                    shader = LinearGradient(
+                        rect.left, rect.top, rect.right, rect.bottom,
+                        adjustAlpha(Color.WHITE, 0.22f * rim),
+                        adjustAlpha(secondary, 0.20f * rim),
+                        Shader.TileMode.CLAMP
+                    )
+                    maskFilter = BlurMaskFilter(10f, BlurMaskFilter.Blur.NORMAL)
                 }
+                canvas.drawRoundRect(rect, corner, corner, bevelPaint)
+            }
+            ClockTextureType.BLUR -> {
+                val frostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    shader = LinearGradient(
+                        rect.left, rect.top, rect.right, rect.bottom,
+                        adjustAlpha(primary, 0.26f * alpha),
+                        adjustAlpha(secondary, 0.28f * alpha),
+                        Shader.TileMode.CLAMP
+                    )
+                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawRoundRect(rect, corner, corner, frostPaint)
+            }
+            ClockTextureType.MICA -> {
                 fillPaint.shader = RadialGradient(
                     rect.centerX(), rect.centerY(), rect.width() * 0.75f,
                     intArrayOf(
@@ -279,16 +486,15 @@ object ClockBitmapRenderer {
 
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2.2f + config.specularRim * 1.6f
+            strokeWidth = 2.2f + rim * 1.6f
             shader = LinearGradient(
                 rect.left, rect.top, rect.right, rect.bottom,
                 intArrayOf(
-                    adjustAlpha(Color.WHITE, 0.90f * config.specularRim),
-                    adjustAlpha(0xFF7CE7FF.toInt(), (0.18f + prism * 0.42f) * config.specularRim),
-                    adjustAlpha(0xFFC084FC.toInt(), (0.14f + prism * 0.35f) * config.specularRim),
-                    adjustAlpha(secondary, 0.72f * config.specularRim)
+                    adjustAlpha(Color.WHITE, 0.92f * rim),
+                    adjustAlpha(0xFF7CE7FF.toInt(), (0.18f + prism * 0.42f) * rim),
+                    adjustAlpha(secondary, 0.72f * rim)
                 ),
-                floatArrayOf(0f, 0.36f, 0.68f, 1f),
+                floatArrayOf(0f, 0.45f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
@@ -323,35 +529,23 @@ object ClockBitmapRenderer {
             if (config.fontWeight >= 750) isFakeBoldText = true
         }
 
-        // Fit both horizontally AND vertically so tall/condensed custom fonts never clip!
         val measuredW = paint.measureText(text)
         if (measuredW > maxWidth && measuredW > 0f) {
             paint.textSize *= (maxWidth / measuredW)
         }
         val fmCheck = paint.fontMetrics
-        val glyphHeight = fmCheck.descent - fmCheck.ascent
+        val glyphHeight = (fmCheck.descent - fmCheck.ascent) * 0.86f
         if (glyphHeight > maxHeight && glyphHeight > 0f) {
-            paint.textSize *= (maxHeight / glyphHeight) * 0.94f
+            paint.textSize *= (maxHeight / glyphHeight)
         }
 
         val fm = paint.fontMetrics
         val baselineY = centerY - (fm.ascent + fm.descent) / 2f
         val texture = if (applyTexture) config.textureType else ClockTextureType.SOLID
         val alpha = config.translucency.coerceIn(0.2f, 1f)
-        val blurPx = config.blurRadiusDp.coerceIn(0f, 24f) * 0.85f
+        val blurPx = config.blurRadiusDp.coerceIn(2f, 28f) * 0.85f
         val prism = config.chromaticDispersion.coerceIn(0f, 1f)
         val rim = config.specularRim.coerceIn(0f, 1f)
-
-        // Subsurface optical blur glow for Liquid Glass & Mica
-        if (texture != ClockTextureType.SOLID && blurPx > 0.8f) {
-            val blurPaint = Paint(paint).apply {
-                style = Paint.Style.FILL
-                shader = null
-                color = adjustAlpha(secondary, (0.28f + alpha * 0.22f).coerceIn(0.18f, 0.54f))
-                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-            canvas.drawText(text, centerX, baselineY, blurPaint)
-        }
 
         when (texture) {
             ClockTextureType.SOLID -> {
@@ -371,7 +565,6 @@ object ClockBitmapRenderer {
             }
 
             ClockTextureType.GLASS -> {
-                // True iPhone Liquid Glass multi-pass optical refraction + prism dispersion + specular meniscus
                 paint.style = Paint.Style.FILL
                 paint.shader = LinearGradient(
                     centerX - 30f, baselineY + fm.ascent,
@@ -394,7 +587,6 @@ object ClockBitmapRenderer {
                 }
                 canvas.drawText(text, centerX, baselineY, paint)
 
-                // Chromatic prism caustic bounce bottom-right
                 if (prism > 0.05f || rim > 0.05f) {
                     val caustic = Paint(paint).apply {
                         style = Paint.Style.STROKE
@@ -417,7 +609,6 @@ object ClockBitmapRenderer {
                     canvas.drawText(text, centerX + shift, baselineY + shift, caustic)
                 }
 
-                // Top-left bright specular meniscus highlight
                 if (rim > 0.03f) {
                     val specular = Paint(paint).apply {
                         style = Paint.Style.STROKE
@@ -436,6 +627,83 @@ object ClockBitmapRenderer {
                         )
                     }
                     canvas.drawText(text, centerX - 1.1f, baselineY - 1.1f, specular)
+                }
+            }
+
+            ClockTextureType.LIQUID_BEVEL -> {
+                paint.style = Paint.Style.FILL
+                paint.shader = LinearGradient(
+                    0f, baselineY + fm.ascent,
+                    canvas.width.toFloat(), baselineY + fm.descent,
+                    intArrayOf(
+                        adjustAlpha(0xFF1A2538.toInt(), 0.48f * alpha),
+                        adjustAlpha(0xFF0A0F18.toInt(), 0.30f * alpha),
+                        adjustAlpha(secondary, 0.24f * alpha)
+                    ),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawText(text, centerX, baselineY, paint)
+
+                if (rim > 0.05f) {
+                    val bevel = Paint(paint).apply {
+                        style = Paint.Style.STROKE
+                        strokeWidth = 4.2f + rim * 3.2f
+                        shader = LinearGradient(
+                            0f, baselineY + fm.ascent,
+                            canvas.width.toFloat(), baselineY + fm.descent,
+                            intArrayOf(
+                                adjustAlpha(Color.WHITE, 0.26f * rim),
+                                adjustAlpha(Color.TRANSPARENT, 0f),
+                                adjustAlpha(primary, 0.24f * rim)
+                            ),
+                            floatArrayOf(0f, 0.5f, 1f),
+                            Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawText(text, centerX, baselineY, bevel)
+
+                    val edge = Paint(paint).apply {
+                        style = Paint.Style.STROKE
+                        strokeWidth = 1.8f + rim * 1.4f
+                        shader = LinearGradient(
+                            0f, baselineY + fm.ascent,
+                            canvas.width.toFloat(), baselineY + fm.descent,
+                            intArrayOf(
+                                adjustAlpha(Color.WHITE, 0.98f * rim),
+                                adjustAlpha(Color.WHITE, 0.16f * rim),
+                                adjustAlpha(secondary, 0.30f * rim),
+                                adjustAlpha(Color.WHITE, 0.88f * rim)
+                            ),
+                            floatArrayOf(0f, 0.42f, 0.72f, 1f),
+                            Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawText(text, centerX, baselineY, edge)
+                }
+            }
+
+            ClockTextureType.BLUR -> {
+                val frostPaint = Paint(paint).apply {
+                    style = Paint.Style.FILL
+                    shader = LinearGradient(
+                        0f, baselineY + fm.ascent,
+                        canvas.width.toFloat(), baselineY + fm.descent,
+                        adjustAlpha(primary, 0.72f * alpha),
+                        adjustAlpha(secondary, 0.65f * alpha),
+                        Shader.TileMode.CLAMP
+                    )
+                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawText(text, centerX, baselineY, frostPaint)
+
+                if (rim > 0.1f) {
+                    val edge = Paint(paint).apply {
+                        style = Paint.Style.STROKE
+                        strokeWidth = 1.2f
+                        color = adjustAlpha(Color.WHITE, 0.22f * rim)
+                    }
+                    canvas.drawText(text, centerX, baselineY, edge)
                 }
             }
 
