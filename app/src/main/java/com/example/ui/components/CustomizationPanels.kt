@@ -1,0 +1,1112 @@
+package com.example.ui.components
+
+import android.graphics.Paint
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.FontDownload
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.FontManager
+import com.example.model.BackdropScene
+import com.example.model.ClockConfig
+import com.example.model.ClockFontItem
+import com.example.model.ClockLayoutStyle
+import com.example.model.ClockTextureType
+import com.example.model.EditorTab
+import com.example.model.FontSourceType
+import com.example.model.TextureTarget
+import com.example.ui.ClockStudioUiState
+import kotlin.math.roundToInt
+
+@Composable
+fun OneUiTabBar(
+    selectedTab: EditorTab,
+    onSelectTab: (EditorTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        EditorTab.entries.forEach { tab ->
+            val selected = tab == selectedTab
+            val icon = when (tab) {
+                EditorTab.TYPOGRAPHY -> Icons.Outlined.TextFields
+                EditorTab.TEXTURE -> Icons.Outlined.Layers
+                EditorTab.COLOR -> Icons.Outlined.Palette
+                EditorTab.LAYOUT -> Icons.Outlined.GridView
+            }
+            val label = when (tab) {
+                EditorTab.TYPOGRAPHY -> stringResource(R.string.tab_typography)
+                EditorTab.TEXTURE -> stringResource(R.string.tab_texture)
+                EditorTab.COLOR -> stringResource(R.string.tab_color)
+                EditorTab.LAYOUT -> stringResource(R.string.tab_layout)
+            }
+            Surface(
+                shape = CircleShape,
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                ),
+                modifier = Modifier
+                    .height(44.dp)
+                    .clip(CircleShape)
+                    .clickable { onSelectTab(tab) }
+                    .testTag("tab_${tab.name.lowercase()}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CustomizationPanelBody(
+    uiState: ClockStudioUiState,
+    fontManager: FontManager,
+    onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit,
+    onSelectFont: (ClockFontItem) -> Unit,
+    onDeleteImportedFont: (ClockFontItem) -> Unit,
+    onRequestImportFont: () -> Unit,
+    onScanSystemFonts: () -> Unit,
+    onRequestPickWallpaper: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        when (uiState.selectedTab) {
+            EditorTab.TYPOGRAPHY -> TypographyTabContent(
+                uiState = uiState,
+                fontManager = fontManager,
+                onUpdateConfig = onUpdateConfig,
+                onSelectFont = onSelectFont,
+                onDeleteImportedFont = onDeleteImportedFont,
+                onRequestImportFont = onRequestImportFont,
+                onScanSystemFonts = onScanSystemFonts
+            )
+            EditorTab.TEXTURE -> TextureTabContent(
+                config = uiState.config,
+                onUpdateConfig = onUpdateConfig
+            )
+            EditorTab.COLOR -> ColorAndSceneTabContent(
+                config = uiState.config,
+                onUpdateConfig = onUpdateConfig,
+                onRequestPickWallpaper = onRequestPickWallpaper
+            )
+            EditorTab.LAYOUT -> LayoutTabContent(
+                config = uiState.config,
+                onUpdateConfig = onUpdateConfig
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun OneUiSectionCard(
+    title: String,
+    subtitle: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                trailing?.invoke()
+            }
+            content()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TypographyTabContent(
+    uiState: ClockStudioUiState,
+    fontManager: FontManager,
+    onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit,
+    onSelectFont: (ClockFontItem) -> Unit,
+    onDeleteImportedFont: (ClockFontItem) -> Unit,
+    onRequestImportFont: () -> Unit,
+    onScanSystemFonts: () -> Unit
+) {
+    val config = uiState.config
+
+    // Font Source Card
+    OneUiSectionCard(
+        title = "Clock Font Library",
+        subtitle = "Import .ttf / .otf files or pick from Studio & Samsung system fonts"
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = onRequestImportFont,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("import_font_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FontDownload,
+                    contentDescription = stringResource(R.string.cd_import_font),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.action_import_font),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            FilledTonalButton(
+                onClick = onScanSystemFonts,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("scan_system_fonts_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (uiState.isScanningSystemFonts) "Scanning..." else "System",
+                    maxLines = 1
+                )
+            }
+        }
+
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 4.dp)
+        ) {
+            items(uiState.allFonts, key = { it.id }) { font ->
+                FontPreviewChipCard(
+                    font = font,
+                    selected = font.id == config.fontId,
+                    fontManager = fontManager,
+                    onSelect = { onSelectFont(font) },
+                    onDelete = if (font.sourceType == FontSourceType.IMPORTED_FILE) {
+                        { onDeleteImportedFont(font) }
+                    } else null
+                )
+            }
+        }
+    }
+
+    // Dedicated Font Width Card (NOT Widget Width!)
+    OneUiSectionCard(
+        title = stringResource(R.string.label_font_width),
+        subtitle = "Stretches or condenses glyph outlines inside a fixed clock frame",
+        trailing = {
+            IconButton(
+                onClick = { onUpdateConfig { it.copy(fontWidthPercent = 100f) } },
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("reset_font_width_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.RestartAlt,
+                    contentDescription = stringResource(R.string.cd_reset_width),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val activeSupportsVar = uiState.activeFont?.supportsVariableWidth == true
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            ) {
+                Text(
+                    text = if (activeSupportsVar) "Variable wdth + Glyph Axis" else "Vector Glyph Scale",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+            Text(
+                text = "${config.fontWidthPercent.roundToInt()}%",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Slider(
+            value = config.fontWidthPercent,
+            onValueChange = { value ->
+                onUpdateConfig { it.copy(fontWidthPercent = value) }
+            },
+            valueRange = 50f..180f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("font_width_slider")
+        )
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                70f to "Condensed",
+                100f to "Normal",
+                135f to "Wide",
+                165f to "Extended"
+            ).forEach { (presetWidth, label) ->
+                val isMatch = kotlin.math.abs(config.fontWidthPercent - presetWidth) < 4f
+                FilterChip(
+                    selected = isMatch,
+                    onClick = { onUpdateConfig { it.copy(fontWidthPercent = presetWidth) } },
+                    label = { Text("$label (${presetWidth.toInt()}%)") },
+                    shape = CircleShape
+                )
+            }
+        }
+    }
+
+    // Weight, Size, Tracking & Slant
+    OneUiSectionCard(
+        title = "Typography Fine-Tuning",
+        subtitle = "Weight, size, tracking, and italic slant"
+    ) {
+        LabeledSliderRow(
+            label = stringResource(R.string.label_font_weight),
+            valueText = "${config.fontWeight}",
+            value = config.fontWeight.toFloat(),
+            range = 100f..900f,
+            onValueChange = { v -> onUpdateConfig { it.copy(fontWeight = (v / 50f).roundToInt() * 50) } },
+            testTag = "font_weight_slider"
+        )
+
+        LabeledSliderRow(
+            label = stringResource(R.string.label_font_size),
+            valueText = "${config.fontSizeSp.roundToInt()} sp",
+            value = config.fontSizeSp,
+            range = 48f..136f,
+            onValueChange = { v -> onUpdateConfig { it.copy(fontSizeSp = v) } },
+            testTag = "font_size_slider"
+        )
+
+        LabeledSliderRow(
+            label = stringResource(R.string.label_letter_spacing),
+            valueText = "${config.letterSpacingSp.roundToInt()}",
+            value = config.letterSpacingSp,
+            range = -8f..24f,
+            onValueChange = { v -> onUpdateConfig { it.copy(letterSpacingSp = v) } },
+            testTag = "letter_spacing_slider"
+        )
+
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_italic_slant),
+            checked = config.isItalic,
+            onCheckedChange = { checked -> onUpdateConfig { it.copy(isItalic = checked) } },
+            testTag = "italic_switch"
+        )
+    }
+}
+
+@Composable
+private fun FontPreviewChipCard(
+    font: ClockFontItem,
+    selected: Boolean,
+    fontManager: FontManager,
+    onSelect: () -> Unit,
+    onDelete: (() -> Unit)?
+) {
+    val typeface = remember(font.id) { fontManager.resolveBaseTypeface(font) }
+    val textColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurface
+
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+        ),
+        modifier = Modifier
+            .width(142.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable { onSelect() }
+            .testTag("font_card_${font.id}")
+    ) {
+        Box(modifier = Modifier.padding(12.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        else MaterialTheme.colorScheme.surface
+                    ) {
+                        Text(
+                            text = if (font.supportsVariableWidth) "VAR" else font.sourceType.badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (onDelete != null) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.cd_delete_font),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .clickable { onDelete() }
+                        )
+                    }
+                }
+
+                // Live glyph sample in the exact typeface
+                val density = LocalDensity.current
+                val samplePx = with(density) { 26.sp.toPx() }
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                ) {
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        this.typeface = typeface
+                        textSize = samplePx
+                        color = textColor.toArgb()
+                        textAlign = Paint.Align.LEFT
+                    }
+                    val fm = paint.fontMetrics
+                    val y = size.height / 2f - (fm.ascent + fm.descent) / 2f
+                    drawContext.canvas.nativeCanvas.drawText("12:08", 0f, y, paint)
+                }
+
+                Text(
+                    text = font.displayName,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextureTabContent(
+    config: ClockConfig,
+    onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit
+) {
+    OneUiSectionCard(
+        title = stringResource(R.string.label_texture_material),
+        subtitle = "Choose Solid pigment, frosted Glass refraction, or tactile Mica"
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ClockTextureType.entries.forEach { texture ->
+                val selected = config.textureType == texture
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = BorderStroke(
+                        width = if (selected) 1.75.dp else 1.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable { onUpdateConfig { it.copy(textureType = texture) } }
+                        .testTag("texture_${texture.name.lowercase()}")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TexturePreviewSwatch(texture = texture)
+                        Text(
+                            text = texture.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = config.textureType.description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.label_texture_target),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            TextureTarget.entries.forEachIndexed { idx, target ->
+                SegmentedButton(
+                    selected = config.textureTarget == target,
+                    onClick = { onUpdateConfig { it.copy(textureTarget = target) } },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = idx,
+                        count = TextureTarget.entries.size
+                    ),
+                    modifier = Modifier.testTag("target_${target.name.lowercase()}")
+                ) {
+                    Text(target.label, maxLines = 1)
+                }
+            }
+        }
+    }
+
+    OneUiSectionCard(
+        title = "Surface & Material Optics",
+        subtitle = "Fine-tune blur, translucency, rim highlight, and mineral grain"
+    ) {
+        AnimatedVisibility(visible = config.textureType != ClockTextureType.SOLID) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_blur_intensity),
+                    valueText = "${config.blurRadiusDp.roundToInt()} dp",
+                    value = config.blurRadiusDp,
+                    range = 0f..32f,
+                    onValueChange = { v -> onUpdateConfig { it.copy(blurRadiusDp = v) } },
+                    testTag = "blur_slider"
+                )
+            }
+        }
+
+        LabeledSliderRow(
+            label = stringResource(R.string.label_translucency),
+            valueText = "${(config.translucency * 100).roundToInt()}%",
+            value = config.translucency,
+            range = 0.15f..1.0f,
+            onValueChange = { v -> onUpdateConfig { it.copy(translucency = v) } },
+            testTag = "translucency_slider"
+        )
+
+        LabeledSliderRow(
+            label = stringResource(R.string.label_specular_rim),
+            valueText = "${(config.specularRim * 100).roundToInt()}%",
+            value = config.specularRim,
+            range = 0f..1f,
+            onValueChange = { v -> onUpdateConfig { it.copy(specularRim = v) } },
+            testTag = "specular_slider"
+        )
+
+        AnimatedVisibility(visible = config.textureType == ClockTextureType.MICA) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_mineral_grain),
+                valueText = "${(config.mineralGrain * 100).roundToInt()}%",
+                value = config.mineralGrain,
+                range = 0f..1f,
+                onValueChange = { v -> onUpdateConfig { it.copy(mineralGrain = v) } },
+                testTag = "grain_slider"
+            )
+        }
+
+        LabeledSliderRow(
+            label = stringResource(R.string.label_shadow_depth),
+            valueText = "${(config.shadowDepth * 100).roundToInt()}%",
+            value = config.shadowDepth,
+            range = 0f..1f,
+            onValueChange = { v -> onUpdateConfig { it.copy(shadowDepth = v) } },
+            testTag = "shadow_slider"
+        )
+
+        if (config.textureTarget != TextureTarget.DIGITS) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_corner_radius),
+                valueText = "${config.cardCornerRadiusDp.roundToInt()} dp",
+                value = config.cardCornerRadiusDp,
+                range = 8f..48f,
+                onValueChange = { v -> onUpdateConfig { it.copy(cardCornerRadiusDp = v) } },
+                testTag = "corner_radius_slider"
+            )
+        }
+    }
+}
+
+@Composable
+private fun TexturePreviewSwatch(texture: ClockTextureType) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(shape)
+            .then(
+                when (texture) {
+                    ClockTextureType.SOLID -> Modifier
+                        .background(Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFF0F172A))))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
+                    ClockTextureType.GLASS -> Modifier
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color.White.copy(alpha = 0.45f), Color(0xFF60A5FA).copy(alpha = 0.2f))
+                            )
+                        )
+                        .border(1.5.dp, Color.White.copy(alpha = 0.85f), shape)
+                    ClockTextureType.MICA -> Modifier
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color(0xFFA78BFA).copy(alpha = 0.5f), Color(0xFF1E293B))
+                            )
+                        )
+                        .border(1.dp, Color(0xFFC4B5FD).copy(alpha = 0.55f), shape)
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = when (texture) {
+                ClockTextureType.SOLID -> Icons.Default.ColorLens
+                ClockTextureType.GLASS -> Icons.Default.BlurOn
+                ClockTextureType.MICA -> Icons.Default.AutoAwesome
+            },
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorAndSceneTabContent(
+    config: ClockConfig,
+    onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit,
+    onRequestPickWallpaper: () -> Unit
+) {
+    var editingPrimaryColor by remember { mutableStateOf<Boolean?>(null) }
+
+    val colorSwatches = remember {
+        listOf(
+            0xFFFFFFFFL,
+            0xFFD6E7FFL,
+            0xFF7BB8FFL,
+            0xFF38BDF8L,
+            0xFFA78BFAL,
+            0xFFF472B6L,
+            0xFFFB923CL,
+            0xFFFACC15L,
+            0xFF34D399L,
+            0xFF1E293BL
+        )
+    }
+
+    OneUiSectionCard(
+        title = "Clock Pigment & Gradient",
+        subtitle = "Pick One UI dynamic tones or dial in any custom hex color"
+    ) {
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_use_gradient),
+            checked = config.useGradient,
+            onCheckedChange = { checked -> onUpdateConfig { it.copy(useGradient = checked) } },
+            testTag = "gradient_switch"
+        )
+
+        Text(
+            text = stringResource(R.string.label_digit_color),
+            style = MaterialTheme.typography.labelLarge
+        )
+        SwatchSelectorRow(
+            swatches = colorSwatches,
+            selectedHex = config.primaryColorHex,
+            onSelectHex = { hex -> onUpdateConfig { it.copy(primaryColorHex = hex) } },
+            onOpenCustomPicker = { editingPrimaryColor = true }
+        )
+
+        AnimatedVisibility(visible = config.useGradient || config.textureTarget != TextureTarget.DIGITS) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.label_secondary_color),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                SwatchSelectorRow(
+                    swatches = colorSwatches,
+                    selectedHex = config.secondaryColorHex,
+                    onSelectHex = { hex -> onUpdateConfig { it.copy(secondaryColorHex = hex) } },
+                    onOpenCustomPicker = { editingPrimaryColor = false }
+                )
+            }
+        }
+    }
+
+    OneUiSectionCard(
+        title = stringResource(R.string.label_backdrop_scene),
+        subtitle = "Test Glass and Mica refraction over wallpapers or OLED black",
+        trailing = {
+            FilledTonalButton(
+                onClick = onRequestPickWallpaper,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .height(44.dp)
+                    .testTag("pick_wallpaper_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PhotoLibrary,
+                    contentDescription = stringResource(R.string.cd_pick_wallpaper),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Gallery")
+            }
+        }
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            BackdropScene.entries.forEach { scene ->
+                val selected = config.backdropScene == scene
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        if (scene == BackdropScene.CUSTOM_PHOTO && config.customPhotoUri == null) {
+                            onRequestPickWallpaper()
+                        } else {
+                            onUpdateConfig { it.copy(backdropScene = scene) }
+                        }
+                    },
+                    label = { Text(scene.label) },
+                    leadingIcon = if (selected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    } else null,
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
+                    ),
+                    modifier = Modifier.testTag("scene_${scene.name.lowercase()}")
+                )
+            }
+        }
+    }
+
+    editingPrimaryColor?.let { isPrimary ->
+        CustomColorPickerDialog(
+            initialHex = if (isPrimary) config.primaryColorHex else config.secondaryColorHex,
+            title = if (isPrimary) "Primary Clock Color" else "Accent / Gradient Color",
+            onDismiss = { editingPrimaryColor = null },
+            onConfirm = { pickedHex ->
+                onUpdateConfig {
+                    if (isPrimary) it.copy(primaryColorHex = pickedHex)
+                    else it.copy(secondaryColorHex = pickedHex)
+                }
+                editingPrimaryColor = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun SwatchSelectorRow(
+    swatches: List<Long>,
+    selectedHex: Long,
+    onSelectHex: (Long) -> Unit,
+    onOpenCustomPicker: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        swatches.forEach { hex ->
+            val selected = hex == selectedHex
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(hex))
+                    .border(
+                        width = if (selected) 3.dp else 1.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        shape = CircleShape
+                    )
+                    .clickable { onSelectHex(hex) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = if (hex == 0xFFFFFFFFL || hex == 0xFFD6E7FFL || hex == 0xFFFACC15L) Color.Black else Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick = onOpenCustomPicker,
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.height(40.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Custom")
+        }
+    }
+}
+
+@Composable
+private fun LayoutTabContent(
+    config: ClockConfig,
+    onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit
+) {
+    OneUiSectionCard(
+        title = stringResource(R.string.label_clock_layout),
+        subtitle = "Switch between Samsung One UI Lockscreen & Desk styles"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ClockLayoutStyle.entries.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { layout ->
+                        val selected = config.layoutStyle == layout
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(MaterialTheme.shapes.medium)
+                                .clickable { onUpdateConfig { it.copy(layoutStyle = layout) } }
+                                .testTag("layout_${layout.name.lowercase()}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Schedule,
+                                    contentDescription = null,
+                                    tint = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Column {
+                                    Text(
+                                        text = layout.label,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = layout.subtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    OneUiSectionCard(
+        title = "Clock Format & Details",
+        subtitle = "One UI clock behavior, date line, and AOD burn-in shift"
+    ) {
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_time_format),
+            checked = config.is24Hour,
+            onCheckedChange = { v -> onUpdateConfig { it.copy(is24Hour = v) } },
+            testTag = "switch_24h"
+        )
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_show_seconds),
+            checked = config.showSeconds,
+            onCheckedChange = { v -> onUpdateConfig { it.copy(showSeconds = v) } },
+            testTag = "switch_seconds"
+        )
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_blink_colon),
+            checked = config.pulseSeparator,
+            onCheckedChange = { v -> onUpdateConfig { it.copy(pulseSeparator = v) } },
+            testTag = "switch_pulse"
+        )
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_leading_zero),
+            checked = config.leadingZero,
+            onCheckedChange = { v -> onUpdateConfig { it.copy(leadingZero = v) } },
+            testTag = "switch_leading_zero"
+        )
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_show_date),
+            checked = config.showDate,
+            onCheckedChange = { v -> onUpdateConfig { it.copy(showDate = v) } },
+            testTag = "switch_date"
+        )
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_aod_burn_in_shift),
+            checked = config.aodPixelShift,
+            onCheckedChange = { v -> onUpdateConfig { it.copy(aodPixelShift = v) } },
+            testTag = "switch_aod_shift"
+        )
+
+        OutlinedTextField(
+            value = config.statusPillText,
+            onValueChange = { txt -> onUpdateConfig { it.copy(statusPillText = txt.take(30)) } },
+            label = { Text(stringResource(R.string.label_custom_badge)) },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("status_pill_input")
+        )
+    }
+}
+
+@Composable
+private fun LabeledSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    testTag: String
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(testTag)
+        )
+    }
+}
+
+@Composable
+private fun OneUiSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(testTag)
+        )
+    }
+}

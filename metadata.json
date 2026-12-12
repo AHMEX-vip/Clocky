@@ -1,0 +1,6 @@
+{
+  "name": "OneClock",
+  "description": "One UI & Material 3 clock simulator with custom TTF/OTF font import, true glyph width control, and Solid, Glass, and Mica material textures.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
