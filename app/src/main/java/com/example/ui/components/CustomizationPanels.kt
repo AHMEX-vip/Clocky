@@ -38,11 +38,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.FontDownload
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.TextFields
@@ -80,6 +82,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,13 +90,15 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.FontManager
 import com.example.model.AppUiStyle
+import com.example.model.ClockColorMode
 import com.example.model.ClockConfig
 import com.example.model.ClockFontItem
 import com.example.model.ClockLayoutStyle
 import com.example.model.ClockTextureType
+import com.example.model.ColorFlowShape
+import com.example.model.DateFormatStyle
 import com.example.model.EditorTab
 import com.example.model.FontSourceType
-import com.example.model.TextureTarget
 import com.example.model.WidgetClickAction
 import com.example.ui.ClockStudioUiState
 import kotlin.math.abs
@@ -115,7 +120,7 @@ fun OneUiTabBar(
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.18f),
                         Color.White.copy(alpha = 0.06f)
                     )
                 )
@@ -124,7 +129,7 @@ fun OneUiTabBar(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.60f),
                         Color.White.copy(alpha = 0.12f),
                         Color(0xFF7BB8FF).copy(alpha = 0.45f)
                     )
@@ -159,21 +164,21 @@ fun OneUiTabBar(
                 val pillBg = if (selected) {
                     Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.30f),
-                            Color(0xFF7BB8FF).copy(alpha = 0.22f)
+                            Color.White.copy(alpha = 0.32f),
+                            Color(0xFF7BB8FF).copy(alpha = 0.24f)
                         )
                     )
                 } else {
                     Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
                 }
                 val pillBorder = if (selected) {
-                    BorderStroke(0.9.dp, Color.White.copy(alpha = 0.65f))
+                    BorderStroke(1.dp, Color.White.copy(alpha = 0.72f))
                 } else null
 
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(48.dp)
                         .clip(CircleShape)
                         .background(pillBg)
                         .then(if (pillBorder != null) Modifier.border(pillBorder, CircleShape) else Modifier)
@@ -212,7 +217,7 @@ fun OneUiTabBar(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(48.dp)
                         .clip(CircleShape)
                         .clickable { onSelectTab(tab) }
                         .testTag("tab_${tab.name.lowercase()}")
@@ -257,6 +262,7 @@ fun CustomizationPanelBody(
     modifier: Modifier = Modifier
 ) {
     val isGlassUi = uiState.config.appUiStyle == AppUiStyle.LIQUID_GLASS
+    val isProMode = uiState.config.proModeEnabled
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -268,6 +274,7 @@ fun CustomizationPanelBody(
                 uiState = uiState,
                 fontManager = fontManager,
                 isGlassUi = isGlassUi,
+                isProMode = isProMode,
                 onUpdateConfig = onUpdateConfig,
                 onSelectFont = onSelectFont,
                 onDeleteImportedFont = onDeleteImportedFont,
@@ -277,15 +284,53 @@ fun CustomizationPanelBody(
             EditorTab.STYLE -> StyleAndColorTabContent(
                 config = uiState.config,
                 isGlassUi = isGlassUi,
+                isProMode = isProMode,
                 onUpdateConfig = onUpdateConfig
             )
             EditorTab.LAYOUT -> LayoutTabContent(
                 config = uiState.config,
                 isGlassUi = isGlassUi,
+                isProMode = isProMode,
                 onUpdateConfig = onUpdateConfig
             )
         }
+
+        if (!isProMode) {
+            ProModeUnlockBannerCard(
+                isGlassUi = isGlassUi,
+                onEnableProMode = { onUpdateConfig { it.copy(proModeEnabled = true) } }
+            )
+        }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun ProModeUnlockBannerCard(
+    isGlassUi: Boolean,
+    onEnableProMode: () -> Unit
+) {
+    OneUiSectionCard(
+        title = "Unlock Pro Optics & Geometry",
+        subtitle = stringResource(R.string.label_pro_mode_subtitle),
+        isGlassUi = isGlassUi
+    ) {
+        Button(
+            onClick = onEnableProMode,
+            shape = CircleShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("unlock_pro_mode_button")
+        ) {
+            Icon(
+                imageVector = Icons.Default.LockOpen,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Enable Pro Mode", fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -294,6 +339,7 @@ private fun OneUiSectionCard(
     title: String,
     subtitle: String? = null,
     isGlassUi: Boolean,
+    isProBadge: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -309,9 +355,9 @@ private fun OneUiSectionCard(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.16f),
                             Color.White.copy(alpha = 0.05f),
-                            Color(0xFF7BB8FF).copy(alpha = 0.08f)
+                            Color(0xFF7BB8FF).copy(alpha = 0.10f)
                         )
                     )
                 )
@@ -319,9 +365,9 @@ private fun OneUiSectionCard(
                     width = 1.dp,
                     brush = Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.45f),
+                            Color.White.copy(alpha = 0.52f),
                             Color.White.copy(alpha = 0.10f),
-                            Color(0xFF7BB8FF).copy(alpha = 0.35f)
+                            Color(0xFF7BB8FF).copy(alpha = 0.38f)
                         )
                     ),
                     shape = shape
@@ -331,19 +377,7 @@ private fun OneUiSectionCard(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = title, style = MaterialTheme.typography.titleMedium, color = titleColor)
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = subColor)
-                        }
-                    }
-                    trailing?.invoke()
-                }
+                SectionHeaderRow(title, subtitle, titleColor, subColor, isProBadge, isGlassUi = true, trailing)
                 content()
             }
         }
@@ -351,30 +385,62 @@ private fun OneUiSectionCard(
         Surface(
             shape = shape,
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+            tonalElevation = 1.5.dp,
+            border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = title, style = MaterialTheme.typography.titleMedium, color = titleColor)
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = subColor)
-                        }
-                    }
-                    trailing?.invoke()
-                }
+                SectionHeaderRow(title, subtitle, titleColor, subColor, isProBadge, isGlassUi = false, trailing)
                 content()
             }
         }
+    }
+}
+
+@Composable
+private fun SectionHeaderRow(
+    title: String,
+    subtitle: String?,
+    titleColor: Color,
+    subColor: Color,
+    isProBadge: Boolean,
+    isGlassUi: Boolean,
+    trailing: (@Composable () -> Unit)?
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium, color = titleColor)
+                if (isProBadge) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isGlassUi) Color(0xFF34C759).copy(alpha = 0.28f)
+                        else MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = "PRO",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (isGlassUi) Color(0xFF86EFAC) else MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = subColor)
+            }
+        }
+        trailing?.invoke()
     }
 }
 
@@ -384,6 +450,7 @@ private fun TypographyTabContent(
     uiState: ClockStudioUiState,
     fontManager: FontManager,
     isGlassUi: Boolean,
+    isProMode: Boolean,
     onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit,
     onSelectFont: (ClockFontItem) -> Unit,
     onDeleteImportedFont: (ClockFontItem) -> Unit,
@@ -394,7 +461,7 @@ private fun TypographyTabContent(
 
     OneUiSectionCard(
         title = "Clock Font Library",
-        subtitle = "Import .ttf / .otf files or pick from Studio & Samsung system fonts",
+        subtitle = "Bundled Studio, Extracted TTF/OTF, Installed Font APKs & System fonts",
         isGlassUi = isGlassUi
     ) {
         Row(
@@ -438,17 +505,30 @@ private fun TypographyTabContent(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (uiState.isScanningSystemFonts) "Scanning..." else "System",
+                    text = if (uiState.isScanningSystemFonts) "Scanning..." else stringResource(R.string.action_scan_fonts),
                     maxLines = 1
                 )
             }
+        }
+
+        if (config.hideSystemFonts || config.hideExtractedFonts || config.hideFontPackages) {
+            val hiddenLabels = buildList {
+                if (config.hideSystemFonts) add("System")
+                if (config.hideExtractedFonts) add("Extracted")
+                if (config.hideFontPackages) add("Font APKs")
+            }.joinToString(", ")
+            Text(
+                text = "Hidden in menu: $hiddenLabels",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isGlassUi) Color(0xFF8CC5FF) else MaterialTheme.colorScheme.primary
+            )
         }
 
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 4.dp)
         ) {
-            items(uiState.allFonts, key = { it.id }) { font ->
+            items(uiState.visibleFonts, key = { it.id }) { font ->
                 FontPreviewChipCard(
                     font = font,
                     selected = font.id == config.fontId,
@@ -540,43 +620,84 @@ private fun TypographyTabContent(
     }
 
     OneUiSectionCard(
-        title = "Typography Fine-Tuning",
-        subtitle = "Weight, size, tracking, and italic slant",
+        title = if (isProMode) "Typography Fine-Tuning" else "Clock Size",
+        subtitle = if (isProMode) "Weight, uncapped size, tracking, and italic slant" else "Custom size with no maximum limit",
         isGlassUi = isGlassUi
     ) {
-        LabeledSliderRow(
-            label = stringResource(R.string.label_font_weight),
-            valueText = "${config.fontWeight}",
-            value = config.fontWeight.toFloat(),
-            range = 100f..900f,
-            isGlassUi = isGlassUi,
-            onValueChange = { v -> onUpdateConfig { it.copy(fontWeight = (v / 50f).roundToInt() * 50) } },
-            testTag = "font_weight_slider"
-        )
-
         CustomFontSizeControl(
             fontSizeSp = config.fontSizeSp,
             isGlassUi = isGlassUi,
             onChangeSize = { newSize -> onUpdateConfig { it.copy(fontSizeSp = newSize) } }
         )
 
-        LabeledSliderRow(
-            label = stringResource(R.string.label_letter_spacing),
-            valueText = "${config.letterSpacingSp.roundToInt()}",
-            value = config.letterSpacingSp,
-            range = -8f..24f,
-            isGlassUi = isGlassUi,
-            onValueChange = { v -> onUpdateConfig { it.copy(letterSpacingSp = v) } },
-            testTag = "letter_spacing_slider"
-        )
+        if (isProMode) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_font_weight),
+                valueText = "${config.fontWeight}",
+                value = config.fontWeight.toFloat(),
+                range = 100f..900f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(fontWeight = (v / 50f).roundToInt() * 50) } },
+                testTag = "font_weight_slider"
+            )
 
-        OneUiSwitchRow(
-            title = stringResource(R.string.label_italic_slant),
-            checked = config.isItalic,
+            LabeledSliderRow(
+                label = stringResource(R.string.label_letter_spacing),
+                valueText = "${config.letterSpacingSp.roundToInt()}",
+                value = config.letterSpacingSp,
+                range = -8f..24f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(letterSpacingSp = v) } },
+                testTag = "letter_spacing_slider"
+            )
+
+            OneUiSwitchRow(
+                title = stringResource(R.string.label_italic_slant),
+                checked = config.isItalic,
+                isGlassUi = isGlassUi,
+                onCheckedChange = { checked -> onUpdateConfig { it.copy(isItalic = checked) } },
+                testTag = "italic_switch"
+            )
+        }
+    }
+
+    if (isProMode) {
+        OneUiSectionCard(
+            title = "Clock Framing & Geometry",
+            subtitle = "Angle tilt, widget edge padding, and seconds ratio",
             isGlassUi = isGlassUi,
-            onCheckedChange = { checked -> onUpdateConfig { it.copy(isItalic = checked) } },
-            testTag = "italic_switch"
-        )
+            isProBadge = true
+        ) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_clock_tilt),
+                valueText = "${config.clockTiltDeg.roundToInt()}°",
+                value = config.clockTiltDeg,
+                range = -15f..15f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(clockTiltDeg = v) } },
+                testTag = "clock_tilt_slider"
+            )
+            LabeledSliderRow(
+                label = stringResource(R.string.label_widget_padding),
+                valueText = "${config.widgetInnerPaddingDp.roundToInt()} dp",
+                value = config.widgetInnerPaddingDp,
+                range = 0f..28f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(widgetInnerPaddingDp = v) } },
+                testTag = "widget_padding_slider"
+            )
+            AnimatedVisibility(visible = config.layoutStyle == ClockLayoutStyle.STACKED && config.showSeconds && !config.clearClockMode) {
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_seconds_scale),
+                    valueText = "${(config.secondsScale * 100).roundToInt()}%",
+                    value = config.secondsScale,
+                    range = 0.22f..0.68f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(secondsScale = v) } },
+                    testTag = "seconds_scale_slider"
+                )
+            }
+        }
     }
 }
 
@@ -650,7 +771,7 @@ private fun FontPreviewChipCard(
                             contentDescription = stringResource(R.string.cd_delete_font),
                             tint = textColor.copy(alpha = 0.75f),
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
                                 .clickable { onDelete() }
                         )
@@ -685,13 +806,16 @@ private fun FontPreviewChipCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StyleAndColorTabContent(
     config: ClockConfig,
     isGlassUi: Boolean,
+    isProMode: Boolean,
     onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit
 ) {
-    var editingPrimaryColor by remember { mutableStateOf<Boolean?>(null) }
+    // 0 = primary, 1 = secondary, 2 = shadow
+    var editingColorTarget by remember { mutableStateOf<Int?>(null) }
 
     val colorSwatches = remember {
         listOf(
@@ -712,7 +836,7 @@ private fun StyleAndColorTabContent(
 
     OneUiSectionCard(
         title = stringResource(R.string.label_texture_material),
-        subtitle = "Solid, Liquid Glass, Crystal Bevel, Frosted Blur, or Mica",
+        subtitle = "Digits-only optical clock finish: Solid, Liquid Glass, Crystal Bevel, Frosted Blur, or Mica",
         isGlassUi = isGlassUi
     ) {
         LazyRow(
@@ -768,55 +892,58 @@ private fun StyleAndColorTabContent(
             style = MaterialTheme.typography.bodyMedium,
             color = if (isGlassUi) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
 
+    OneUiSectionCard(
+        title = "Clock Color & Flow",
+        subtitle = "Single, Adaptive Wallpaper, Gradient, or Rainbow with direction, circle & strength",
+        isGlassUi = isGlassUi
+    ) {
         Text(
-            text = stringResource(R.string.label_texture_target),
+            text = stringResource(R.string.label_color_mode),
             style = MaterialTheme.typography.labelLarge,
             color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
         )
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            TextureTarget.entries.forEachIndexed { idx, target ->
+            ClockColorMode.entries.forEachIndexed { idx, mode ->
                 SegmentedButton(
-                    selected = config.textureTarget == target,
-                    onClick = { onUpdateConfig { it.copy(textureTarget = target) } },
+                    selected = config.colorMode == mode,
+                    onClick = {
+                        onUpdateConfig {
+                            it.copy(
+                                colorMode = mode,
+                                useGradient = mode != ClockColorMode.SINGLE
+                            )
+                        }
+                    },
                     shape = SegmentedButtonDefaults.itemShape(
                         index = idx,
-                        count = TextureTarget.entries.size
+                        count = ClockColorMode.entries.size
                     ),
-                    modifier = Modifier.testTag("target_${target.name.lowercase()}")
+                    modifier = Modifier.testTag("color_mode_${mode.name.lowercase()}")
                 ) {
-                    Text(target.label, maxLines = 1)
+                    Text(mode.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
-    }
 
-    OneUiSectionCard(
-        title = "Clock Pigment & Gradient",
-        subtitle = "Pick One UI dynamic tones or any custom hex color",
-        isGlassUi = isGlassUi
-    ) {
-        OneUiSwitchRow(
-            title = stringResource(R.string.label_use_gradient),
-            checked = config.useGradient,
-            isGlassUi = isGlassUi,
-            onCheckedChange = { checked -> onUpdateConfig { it.copy(useGradient = checked) } },
-            testTag = "gradient_switch"
-        )
+        AnimatedVisibility(visible = config.colorMode == ClockColorMode.SINGLE || config.colorMode == ClockColorMode.TWO_TONE) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.label_digit_color),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+                SwatchSelectorRow(
+                    swatches = colorSwatches,
+                    selectedHex = config.primaryColorHex,
+                    onSelectHex = { hex -> onUpdateConfig { it.copy(primaryColorHex = hex) } },
+                    onOpenCustomPicker = { editingColorTarget = 0 }
+                )
+            }
+        }
 
-        Text(
-            text = stringResource(R.string.label_digit_color),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
-        )
-        SwatchSelectorRow(
-            swatches = colorSwatches,
-            selectedHex = config.primaryColorHex,
-            onSelectHex = { hex -> onUpdateConfig { it.copy(primaryColorHex = hex) } },
-            onOpenCustomPicker = { editingPrimaryColor = true }
-        )
-
-        AnimatedVisibility(visible = config.useGradient || config.textureTarget != TextureTarget.DIGITS) {
+        AnimatedVisibility(visible = config.colorMode == ClockColorMode.TWO_TONE) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = stringResource(R.string.label_secondary_color),
@@ -827,24 +954,150 @@ private fun StyleAndColorTabContent(
                     swatches = colorSwatches,
                     selectedHex = config.secondaryColorHex,
                     onSelectHex = { hex -> onUpdateConfig { it.copy(secondaryColorHex = hex) } },
-                    onOpenCustomPicker = { editingPrimaryColor = false }
+                    onOpenCustomPicker = { editingColorTarget = 1 }
                 )
             }
         }
+
+        AnimatedVisibility(visible = config.colorMode == ClockColorMode.ADAPTIVE) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = if (isGlassUi) Color.White.copy(alpha = 0.09f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.tertiary
+                                    )
+                                )
+                            )
+                    )
+                    Text(
+                        text = "Syncs live with your device Material You wallpaper palette",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isGlassUi) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = config.colorMode != ClockColorMode.SINGLE) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.label_color_flow_shape),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ColorFlowShape.entries.forEachIndexed { idx, shape ->
+                        SegmentedButton(
+                            selected = config.colorFlowShape == shape,
+                            onClick = { onUpdateConfig { it.copy(colorFlowShape = shape) } },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = idx,
+                                count = ColorFlowShape.entries.size
+                            ),
+                            modifier = Modifier.testTag("color_flow_${shape.name.lowercase()}")
+                        ) {
+                            Text(shape.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = config.colorFlowShape == ColorFlowShape.LINEAR) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(R.string.label_color_direction),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                90f to "Up ↓",
+                                270f to "Down ↑",
+                                0f to "Left →",
+                                180f to "Right ←",
+                                45f to "Corner ↘"
+                            ).forEach { (deg, label) ->
+                                val isMatch = abs(config.colorDirectionAngleDeg - deg) < 3f
+                                FilterChip(
+                                    selected = isMatch,
+                                    onClick = { onUpdateConfig { it.copy(colorDirectionAngleDeg = deg) } },
+                                    label = { Text(label) },
+                                    shape = CircleShape,
+                                    modifier = Modifier.testTag("color_dir_${deg.toInt()}")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = config.colorFlowShape != ColorFlowShape.RADIAL) {
+                    LabeledSliderRow(
+                        label = stringResource(R.string.label_color_angle),
+                        valueText = "${config.colorDirectionAngleDeg.roundToInt()}°",
+                        value = config.colorDirectionAngleDeg,
+                        range = 0f..360f,
+                        isGlassUi = isGlassUi,
+                        onValueChange = { v -> onUpdateConfig { it.copy(colorDirectionAngleDeg = v) } },
+                        testTag = "color_angle_slider"
+                    )
+                }
+
+                OneUiSwitchRow(
+                    title = stringResource(R.string.label_invert_color_flow),
+                    checked = config.invertColorFlow,
+                    isGlassUi = isGlassUi,
+                    onCheckedChange = { v -> onUpdateConfig { it.copy(invertColorFlow = v) } },
+                    testTag = "switch_invert_color_flow"
+                )
+            }
+        }
+
+        LabeledSliderRow(
+            label = stringResource(R.string.label_color_strength),
+            valueText = "${(config.colorStrength * 100).roundToInt()}%",
+            value = config.colorStrength,
+            range = 0.10f..1.0f,
+            isGlassUi = isGlassUi,
+            onValueChange = { v -> onUpdateConfig { it.copy(colorStrength = v) } },
+            testTag = "color_strength_slider"
+        )
     }
 
     OneUiSectionCard(
-        title = "Surface & Material Optics",
-        subtitle = "Fine-tune translucency, prism refraction, specular rim, frost, and shadow",
+        title = if (isProMode) "Surface & Material Optics" else "Essential Surface Controls",
+        subtitle = if (isProMode) {
+            "Translucency, prism refraction, specular rim, frost, and shadow"
+        } else {
+            "Core finish controls for ${config.textureType.label}"
+        },
         isGlassUi = isGlassUi
     ) {
-        OneUiSwitchRow(
-            title = stringResource(R.string.label_sheen_enabled),
-            checked = config.sheenEnabled,
-            isGlassUi = isGlassUi,
-            onCheckedChange = { checked -> onUpdateConfig { it.copy(sheenEnabled = checked) } },
-            testTag = "switch_sheen_enabled"
-        )
+        if (config.textureType == ClockTextureType.GLASS || config.textureType == ClockTextureType.LIQUID_BEVEL || isProMode) {
+            OneUiSwitchRow(
+                title = stringResource(R.string.label_sheen_enabled),
+                checked = config.sheenEnabled,
+                isGlassUi = isGlassUi,
+                onCheckedChange = { checked -> onUpdateConfig { it.copy(sheenEnabled = checked) } },
+                testTag = "switch_sheen_enabled"
+            )
+        }
 
         AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS || config.textureType == ClockTextureType.LIQUID_BEVEL) {
             LabeledSliderRow(
@@ -855,18 +1108,6 @@ private fun StyleAndColorTabContent(
                 isGlassUi = isGlassUi,
                 onValueChange = { v -> onUpdateConfig { it.copy(glassDarkness = v) } },
                 testTag = "glass_darkness_slider"
-            )
-        }
-
-        AnimatedVisibility(visible = config.sheenEnabled) {
-            LabeledSliderRow(
-                label = stringResource(R.string.label_sheen_angle),
-                valueText = "${config.sheenAngleDeg.roundToInt()}°",
-                value = config.sheenAngleDeg,
-                range = 0f..180f,
-                isGlassUi = isGlassUi,
-                onValueChange = { v -> onUpdateConfig { it.copy(sheenAngleDeg = v) } },
-                testTag = "sheen_angle_slider"
             )
         }
 
@@ -882,38 +1123,6 @@ private fun StyleAndColorTabContent(
             )
         }
 
-        AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS) {
-            LabeledSliderRow(
-                label = stringResource(R.string.label_chromatic_prism),
-                valueText = "${(config.chromaticDispersion * 100).roundToInt()}%",
-                value = config.chromaticDispersion,
-                range = 0f..1f,
-                isGlassUi = isGlassUi,
-                onValueChange = { v -> onUpdateConfig { it.copy(chromaticDispersion = v) } },
-                testTag = "prism_slider"
-            )
-        }
-
-        LabeledSliderRow(
-            label = stringResource(R.string.label_translucency),
-            valueText = "${(config.translucency * 100).roundToInt()}%",
-            value = config.translucency,
-            range = 0.15f..1.0f,
-            isGlassUi = isGlassUi,
-            onValueChange = { v -> onUpdateConfig { it.copy(translucency = v) } },
-            testTag = "translucency_slider"
-        )
-
-        LabeledSliderRow(
-            label = stringResource(R.string.label_specular_rim),
-            valueText = "${(config.specularRim * 100).roundToInt()}%",
-            value = config.specularRim,
-            range = 0f..1f,
-            isGlassUi = isGlassUi,
-            onValueChange = { v -> onUpdateConfig { it.copy(specularRim = v) } },
-            testTag = "specular_slider"
-        )
-
         AnimatedVisibility(visible = config.textureType == ClockTextureType.MICA) {
             LabeledSliderRow(
                 label = stringResource(R.string.label_mineral_grain),
@@ -926,40 +1135,219 @@ private fun StyleAndColorTabContent(
             )
         }
 
-        LabeledSliderRow(
-            label = stringResource(R.string.label_shadow_depth),
-            valueText = "${(config.shadowDepth * 100).roundToInt()}%",
-            value = config.shadowDepth,
-            range = 0f..1f,
-            isGlassUi = isGlassUi,
-            onValueChange = { v -> onUpdateConfig { it.copy(shadowDepth = v) } },
-            testTag = "shadow_slider"
-        )
-
-        if (config.textureTarget != TextureTarget.DIGITS) {
+        if (isProMode || config.textureType == ClockTextureType.SOLID) {
             LabeledSliderRow(
-                label = stringResource(R.string.label_corner_radius),
-                valueText = "${config.cardCornerRadiusDp.roundToInt()} dp",
-                value = config.cardCornerRadiusDp,
-                range = 8f..48f,
+                label = stringResource(R.string.label_translucency),
+                valueText = "${(config.translucency * 100).roundToInt()}%",
+                value = config.translucency,
+                range = 0.15f..1.0f,
                 isGlassUi = isGlassUi,
-                onValueChange = { v -> onUpdateConfig { it.copy(cardCornerRadiusDp = v) } },
-                testTag = "corner_radius_slider"
+                onValueChange = { v -> onUpdateConfig { it.copy(translucency = v) } },
+                testTag = "translucency_slider"
+            )
+        }
+
+        if (isProMode) {
+            AnimatedVisibility(visible = config.sheenEnabled) {
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_sheen_angle),
+                    valueText = "${config.sheenAngleDeg.roundToInt()}°",
+                    value = config.sheenAngleDeg,
+                    range = 0f..180f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(sheenAngleDeg = v) } },
+                    testTag = "sheen_angle_slider"
+                )
+            }
+
+            AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS) {
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_chromatic_prism),
+                    valueText = "${(config.chromaticDispersion * 100).roundToInt()}%",
+                    value = config.chromaticDispersion,
+                    range = 0f..1f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(chromaticDispersion = v) } },
+                    testTag = "prism_slider"
+                )
+            }
+
+            LabeledSliderRow(
+                label = stringResource(R.string.label_specular_rim),
+                valueText = "${(config.specularRim * 100).roundToInt()}%",
+                value = config.specularRim,
+                range = 0f..1f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(specularRim = v) } },
+                testTag = "specular_slider"
+            )
+
+            LabeledSliderRow(
+                label = stringResource(R.string.label_shadow_depth),
+                valueText = "${(config.shadowDepth * 100).roundToInt()}%",
+                value = config.shadowDepth,
+                range = 0f..1f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(shadowDepth = v) } },
+                testTag = "shadow_slider"
             )
         }
     }
 
-    editingPrimaryColor?.let { isPrimary ->
+    if (isProMode) {
+        OneUiSectionCard(
+            title = "Pro Optics: ${config.textureType.label} Deep Tuning",
+            subtitle = "Adjust previously locked contours, bevels, veils, flares & drop shadows",
+            isGlassUi = isGlassUi,
+            isProBadge = true
+        ) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_rim_stroke_width),
+                valueText = "${String.format(java.util.Locale.US, "%.1f", config.rimStrokeWidthDp)} dp",
+                value = config.rimStrokeWidthDp,
+                range = 0.5f..8.0f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(rimStrokeWidthDp = v) } },
+                testTag = "rim_stroke_width_slider"
+            )
+
+            AnimatedVisibility(visible = config.textureType == ClockTextureType.SOLID) {
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_solid_outline_width),
+                    valueText = if (config.solidOutlineWidthDp < 0.25f) "Filled" else "${String.format(java.util.Locale.US, "%.1f", config.solidOutlineWidthDp)} dp",
+                    value = config.solidOutlineWidthDp,
+                    range = 0f..6f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(solidOutlineWidthDp = v) } },
+                    testTag = "solid_outline_width_slider"
+                )
+            }
+
+            AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS || config.textureType == ClockTextureType.LIQUID_BEVEL) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LabeledSliderRow(
+                        label = stringResource(R.string.label_glass_core_contrast),
+                        valueText = "${(config.glassCoreContrast * 100).roundToInt()}%",
+                        value = config.glassCoreContrast,
+                        range = 0f..1f,
+                        isGlassUi = isGlassUi,
+                        onValueChange = { v -> onUpdateConfig { it.copy(glassCoreContrast = v) } },
+                        testTag = "glass_core_contrast_slider"
+                    )
+                    LabeledSliderRow(
+                        label = stringResource(R.string.label_bevel_depth),
+                        valueText = "${config.bevelDepthDp.roundToInt()} dp",
+                        value = config.bevelDepthDp,
+                        range = 2f..28f,
+                        isGlassUi = isGlassUi,
+                        onValueChange = { v -> onUpdateConfig { it.copy(bevelDepthDp = v) } },
+                        testTag = "bevel_depth_slider"
+                    )
+                    if (config.textureType == ClockTextureType.LIQUID_BEVEL) {
+                        LabeledSliderRow(
+                            label = stringResource(R.string.label_corner_flare),
+                            valueText = "${(config.cornerFlareIntensity * 100).roundToInt()}%",
+                            value = config.cornerFlareIntensity,
+                            range = 0f..1f,
+                            isGlassUi = isGlassUi,
+                            onValueChange = { v -> onUpdateConfig { it.copy(cornerFlareIntensity = v) } },
+                            testTag = "corner_flare_slider"
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = config.textureType == ClockTextureType.BLUR) {
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_frost_tint_strength),
+                    valueText = "${(config.frostTintStrength * 100).roundToInt()}%",
+                    value = config.frostTintStrength,
+                    range = 0f..1f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(frostTintStrength = v) } },
+                    testTag = "frost_tint_slider"
+                )
+            }
+
+            AnimatedVisibility(visible = config.textureType == ClockTextureType.MICA) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LabeledSliderRow(
+                        label = stringResource(R.string.label_mica_dark_veil),
+                        valueText = "${(config.micaDarkVeil * 100).roundToInt()}%",
+                        value = config.micaDarkVeil,
+                        range = 0f..1f,
+                        isGlassUi = isGlassUi,
+                        onValueChange = { v -> onUpdateConfig { it.copy(micaDarkVeil = v) } },
+                        testTag = "mica_dark_veil_slider"
+                    )
+                    LabeledSliderRow(
+                        label = stringResource(R.string.label_mica_grain_scale),
+                        valueText = "${String.format(java.util.Locale.US, "%.1f", config.micaGrainScale)}x",
+                        value = config.micaGrainScale,
+                        range = 0.6f..4.0f,
+                        isGlassUi = isGlassUi,
+                        onValueChange = { v -> onUpdateConfig { it.copy(micaGrainScale = v) } },
+                        testTag = "mica_grain_scale_slider"
+                    )
+                }
+            }
+
+            LabeledSliderRow(
+                label = stringResource(R.string.label_shadow_offset_x),
+                valueText = "${config.shadowOffsetXDp.roundToInt()} dp",
+                value = config.shadowOffsetXDp,
+                range = -16f..16f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(shadowOffsetXDp = v) } },
+                testTag = "shadow_offset_x_slider"
+            )
+            LabeledSliderRow(
+                label = stringResource(R.string.label_shadow_offset_y),
+                valueText = "${config.shadowOffsetYDp.roundToInt()} dp",
+                value = config.shadowOffsetYDp,
+                range = -16f..16f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(shadowOffsetYDp = v) } },
+                testTag = "shadow_offset_y_slider"
+            )
+            Text(
+                text = stringResource(R.string.label_shadow_color),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+            )
+            SwatchSelectorRow(
+                swatches = colorSwatches,
+                selectedHex = config.shadowColorHex,
+                onSelectHex = { hex -> onUpdateConfig { it.copy(shadowColorHex = hex) } },
+                onOpenCustomPicker = { editingColorTarget = 2 }
+            )
+        }
+    }
+
+    editingColorTarget?.let { targetIdx ->
+        val initialHex = when (targetIdx) {
+            0 -> config.primaryColorHex
+            1 -> config.secondaryColorHex
+            else -> config.shadowColorHex
+        }
+        val title = when (targetIdx) {
+            0 -> "Primary Clock Color"
+            1 -> "Accent / Gradient Color"
+            else -> "Drop Shadow / Glow Color"
+        }
         CustomColorPickerDialog(
-            initialHex = if (isPrimary) config.primaryColorHex else config.secondaryColorHex,
-            title = if (isPrimary) "Primary Clock Color" else "Accent / Gradient Color",
-            onDismiss = { editingPrimaryColor = null },
+            initialHex = initialHex,
+            title = title,
+            onDismiss = { editingColorTarget = null },
             onConfirm = { pickedHex ->
                 onUpdateConfig {
-                    if (isPrimary) it.copy(primaryColorHex = pickedHex)
-                    else it.copy(secondaryColorHex = pickedHex)
+                    when (targetIdx) {
+                        0 -> it.copy(primaryColorHex = pickedHex)
+                        1 -> it.copy(secondaryColorHex = pickedHex)
+                        else -> it.copy(shadowColorHex = pickedHex)
+                    }
                 }
-                editingPrimaryColor = null
+                editingColorTarget = null
             }
         )
     }
@@ -1031,7 +1419,7 @@ private fun TexturePreviewSwatch(texture: ClockTextureType) {
                 ClockTextureType.GLASS -> Icons.Default.AutoAwesome
                 ClockTextureType.LIQUID_BEVEL -> Icons.Default.Diamond
                 ClockTextureType.BLUR -> Icons.Default.BlurOn
-                ClockTextureType.MICA -> Icons.Default.AutoAwesome
+                ClockTextureType.MICA -> Icons.Default.Tune
             },
             contentDescription = null,
             tint = Color.White,
@@ -1049,7 +1437,7 @@ private fun CustomFontSizeControl(
     var textValue by remember { mutableStateOf(fontSizeSp.roundToInt().toString()) }
     LaunchedEffect(fontSizeSp) {
         val currentParsed = textValue.toFloatOrNull()
-        if (currentParsed == null || kotlin.math.abs(currentParsed - fontSizeSp) >= 1f) {
+        if (currentParsed == null || abs(currentParsed - fontSizeSp) >= 1f) {
             textValue = fontSizeSp.roundToInt().toString()
         }
     }
@@ -1177,7 +1565,7 @@ private fun SwatchSelectorRow(
             val selected = hex == selectedHex
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(Color(hex))
                     .border(
@@ -1203,8 +1591,8 @@ private fun SwatchSelectorRow(
         OutlinedButton(
             onClick = onOpenCustomPicker,
             shape = CircleShape,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier.height(40.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.height(44.dp)
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
@@ -1217,33 +1605,12 @@ private fun SwatchSelectorRow(
 private fun LayoutTabContent(
     config: ClockConfig,
     isGlassUi: Boolean,
+    isProMode: Boolean,
     onUpdateConfig: ((ClockConfig) -> ClockConfig) -> Unit
 ) {
     OneUiSectionCard(
-        title = stringResource(R.string.label_app_ui_style),
-        subtitle = "Switch the app interface between Material 3 and iOS-style Liquid Glass",
-        isGlassUi = isGlassUi
-    ) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            AppUiStyle.entries.forEachIndexed { idx, style ->
-                SegmentedButton(
-                    selected = config.appUiStyle == style,
-                    onClick = { onUpdateConfig { it.copy(appUiStyle = style) } },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = idx,
-                        count = AppUiStyle.entries.size
-                    ),
-                    modifier = Modifier.testTag("ui_style_${style.name.lowercase()}")
-                ) {
-                    Text(style.label, maxLines = 1)
-                }
-            }
-        }
-    }
-
-    OneUiSectionCard(
         title = stringResource(R.string.label_clock_layout),
-        subtitle = "Switch between One UI Lockscreen & Desk clock styles",
+        subtitle = "Switch between One UI Lockscreen, Classic Inline, and Analog Dial",
         isGlassUi = isGlassUi
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1310,9 +1677,37 @@ private fun LayoutTabContent(
         }
     }
 
+    if (isProMode && config.layoutStyle == ClockLayoutStyle.HANDS) {
+        OneUiSectionCard(
+            title = "Pro Analog Dial Studio",
+            subtitle = "Adjust dial ticks visibility and hour/minute hand weight",
+            isGlassUi = isGlassUi,
+            isProBadge = true
+        ) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_hand_thickness),
+                valueText = "${String.format(java.util.Locale.US, "%.1f", config.handThicknessScale)}x",
+                value = config.handThicknessScale,
+                range = 0.4f..2.2f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(handThicknessScale = v) } },
+                testTag = "hand_thickness_slider"
+            )
+            LabeledSliderRow(
+                label = stringResource(R.string.label_dial_ticks_alpha),
+                valueText = "${(config.dialTicksAlpha * 100).roundToInt()}%",
+                value = config.dialTicksAlpha,
+                range = 0f..1f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(dialTicksAlpha = v) } },
+                testTag = "dial_ticks_alpha_slider"
+            )
+        }
+    }
+
     OneUiSectionCard(
         title = "Clock Format & Details",
-        subtitle = "Clock behavior, AM/PM, clear mode, and AOD shift",
+        subtitle = if (isProMode) "Clock behavior, date format, AM/PM, clear mode, and AOD shift" else "Essential clock display toggles",
         isGlassUi = isGlassUi
     ) {
         OneUiSwitchRow(
@@ -1354,29 +1749,53 @@ private fun LayoutTabContent(
                     onCheckedChange = { v -> onUpdateConfig { it.copy(showDate = v) } },
                     testTag = "switch_date"
                 )
+                if (isProMode && config.showDate) {
+                    Text(
+                        text = stringResource(R.string.label_date_format),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isGlassUi) Color.White else MaterialTheme.colorScheme.onSurface
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        DateFormatStyle.entries.forEachIndexed { idx, fmt ->
+                            SegmentedButton(
+                                selected = config.dateFormatStyle == fmt,
+                                onClick = { onUpdateConfig { it.copy(dateFormatStyle = fmt) } },
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = idx,
+                                    count = DateFormatStyle.entries.size
+                                ),
+                                modifier = Modifier.testTag("date_format_${fmt.name.lowercase()}")
+                            ) {
+                                Text(fmt.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
             }
         }
-        OneUiSwitchRow(
-            title = stringResource(R.string.label_blink_colon),
-            checked = config.pulseSeparator,
-            isGlassUi = isGlassUi,
-            onCheckedChange = { v -> onUpdateConfig { it.copy(pulseSeparator = v) } },
-            testTag = "switch_pulse"
-        )
-        OneUiSwitchRow(
-            title = stringResource(R.string.label_leading_zero),
-            checked = config.leadingZero,
-            isGlassUi = isGlassUi,
-            onCheckedChange = { v -> onUpdateConfig { it.copy(leadingZero = v) } },
-            testTag = "switch_leading_zero"
-        )
-        OneUiSwitchRow(
-            title = stringResource(R.string.label_aod_burn_in_shift),
-            checked = config.aodPixelShift,
-            isGlassUi = isGlassUi,
-            onCheckedChange = { v -> onUpdateConfig { it.copy(aodPixelShift = v) } },
-            testTag = "switch_aod_shift"
-        )
+        if (isProMode) {
+            OneUiSwitchRow(
+                title = stringResource(R.string.label_blink_colon),
+                checked = config.pulseSeparator,
+                isGlassUi = isGlassUi,
+                onCheckedChange = { v -> onUpdateConfig { it.copy(pulseSeparator = v) } },
+                testTag = "switch_pulse"
+            )
+            OneUiSwitchRow(
+                title = stringResource(R.string.label_leading_zero),
+                checked = config.leadingZero,
+                isGlassUi = isGlassUi,
+                onCheckedChange = { v -> onUpdateConfig { it.copy(leadingZero = v) } },
+                testTag = "switch_leading_zero"
+            )
+            OneUiSwitchRow(
+                title = stringResource(R.string.label_aod_burn_in_shift),
+                checked = config.aodPixelShift,
+                isGlassUi = isGlassUi,
+                onCheckedChange = { v -> onUpdateConfig { it.copy(aodPixelShift = v) } },
+                testTag = "switch_aod_shift"
+            )
+        }
     }
 
     OneUiSectionCard(

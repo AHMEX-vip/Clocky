@@ -31,9 +31,30 @@ enum class WidgetClickAction(val label: String, val subtitle: String) {
     NOTHING("Nothing", "Disable tap on widget")
 }
 
+enum class DateFormatStyle(val label: String, val pattern: String) {
+    SHORT("Short", "EEE, MMM d"),
+    FULL("Full Day", "EEEE, MMM d"),
+    NUMERIC("Numeric", "MM/dd/yyyy"),
+    ISO("ISO", "yyyy-MM-dd")
+}
+
+enum class ClockColorMode(val label: String) {
+    SINGLE("Single"),
+    ADAPTIVE("Adaptive"),
+    TWO_TONE("Gradient"),
+    RAINBOW("Rainbow")
+}
+
+enum class ColorFlowShape(val label: String) {
+    LINEAR("Directional"),
+    RADIAL("Circle"),
+    SWEEP("Radial Sweep")
+}
+
 enum class FontSourceType(val badge: String) {
     BUNDLED("Studio"),
-    IMPORTED_FILE("Imported"),
+    IMPORTED_FILE("Extracted"),
+    FONT_PACKAGE("Font APK"),
     SYSTEM_OR_APP("System")
 }
 
@@ -49,6 +70,7 @@ data class ClockFontItem(
 )
 
 data class ClockConfig(
+    val proModeEnabled: Boolean = false,
     val appUiStyle: AppUiStyle = AppUiStyle.MATERIAL_3,
     val fontId: String = "bundled_roboto_flex",
     val fontWidthPercent: Float = 100f,
@@ -56,6 +78,9 @@ data class ClockConfig(
     val fontSizeSp: Float = 96f,
     val letterSpacingSp: Float = 0f,
     val isItalic: Boolean = false,
+    val hideSystemFonts: Boolean = false,
+    val hideExtractedFonts: Boolean = false,
+    val hideFontPackages: Boolean = false,
     val textureType: ClockTextureType = ClockTextureType.GLASS,
     val textureTarget: TextureTarget = TextureTarget.DIGITS,
     val blurRadiusDp: Float = 10f,
@@ -71,6 +96,11 @@ data class ClockConfig(
     val primaryColorHex: Long = 0xFFFFFFFF,
     val secondaryColorHex: Long = 0xFF7BB8FF,
     val useGradient: Boolean = true,
+    val colorMode: ClockColorMode = ClockColorMode.TWO_TONE,
+    val colorFlowShape: ColorFlowShape = ColorFlowShape.LINEAR,
+    val colorDirectionAngleDeg: Float = 90f,
+    val colorStrength: Float = 0.85f,
+    val invertColorFlow: Boolean = false,
     val layoutStyle: ClockLayoutStyle = ClockLayoutStyle.STACKED,
     val widgetClickAction: WidgetClickAction = WidgetClickAction.OPEN_APP,
     val is24Hour: Boolean = false,
@@ -81,7 +111,25 @@ data class ClockConfig(
     val showDate: Boolean = true,
     val clearClockMode: Boolean = false,
     val aodPixelShift: Boolean = false,
-    val statusPillText: String = ""
+    val statusPillText: String = "",
+    // Pro Mode ("Adjust the Unadjustable") Material & Geometry Controls
+    val rimStrokeWidthDp: Float = 2.0f,
+    val bevelDepthDp: Float = 10.0f,
+    val cornerFlareIntensity: Float = 0.75f,
+    val glassCoreContrast: Float = 0.45f,
+    val solidOutlineWidthDp: Float = 0.0f,
+    val micaDarkVeil: Float = 0.56f,
+    val micaGrainScale: Float = 1.4f,
+    val frostTintStrength: Float = 0.50f,
+    val shadowOffsetXDp: Float = 1.5f,
+    val shadowOffsetYDp: Float = 6.0f,
+    val shadowColorHex: Long = 0xFF000000,
+    val clockTiltDeg: Float = 0.0f,
+    val secondsScale: Float = 0.36f,
+    val widgetInnerPaddingDp: Float = 10.0f,
+    val handThicknessScale: Float = 1.0f,
+    val dialTicksAlpha: Float = 0.90f,
+    val dateFormatStyle: DateFormatStyle = DateFormatStyle.SHORT
 )
 
 data class ClockPreset(

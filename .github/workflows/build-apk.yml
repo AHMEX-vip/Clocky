@@ -1,12 +1,18 @@
-name: Build OneClock APK
+name: Build & Release OneClock APK
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build-apk:
+  build-and-release:
     runs-on: ubuntu-latest
 
     steps:
@@ -35,12 +41,50 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Read app version
+        id: app_version
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n1)
+          VERSION=${VERSION:-2.0}
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Unit & Robolectric Tests
+        run: gradle :app:testDebugUnitTest --no-daemon
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload OneClock APK
+      - name: Package release APK
+        run: |
+          mkdir -p release-assets
+          cp app/build/outputs/apk/debug/app-debug.apk "release-assets/OneClock-v${{ steps.app_version.outputs.version }}.apk"
+
+      - name: Upload OneClock APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OneClock-Debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: OneClock-v${{ steps.app_version.outputs.version }}-APK
+          path: release-assets/OneClock-v${{ steps.app_version.outputs.version }}.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.app_version.outputs.tag }}
+          name: OneClock ${{ steps.app_version.outputs.tag }}
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            ## OneClock ${{ steps.app_version.outputs.tag }}
+            - **Digits-Only Optical Studio**: Clean transparent widgets with zero card clutter across Home & One UI LockStar.
+            - **Upgraded iOS Liquid Glass & Crystal Bevel**: Watery meniscus catchlights, glossy droplet inner edges, chromatic caustics, mirrored crystal facets, and 4-point diamond starburst glints.
+            - **Clock Color & Flow Engine**: Single, Adaptive Material You wallpaper sync, Gradient, and Rainbow modes with Directional, Circle, and Sweep flows, start-side chips, 0°–360° angle, and color strength.
+            - **Installed Font APK Scanner & Menu Filters**: Automatically discovers installed Lockscreen/FlipFont APK packages, plus Advanced Font Visibility toggles inside the corner Studio Menu.
+            - **Simple & Pro Modes**: Material 3 or Liquid Glass UI shell with 1-tap Pro Mode unlocking bevel, contour, shadow vector, mica veil, tilt, and analog dial controls.
+          files: |
+            release-assets/OneClock-v${{ steps.app_version.outputs.version }}.apk

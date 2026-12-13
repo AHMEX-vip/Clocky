@@ -72,8 +72,11 @@ class OneClockWidgetProvider : AppWidgetProvider() {
                 val fontManager = FontManager(context.applicationContext)
                 val config = repo.activeConfigFlow.first()
                 val imported = repo.importedFontsFlow.first()
-                val allFonts = imported + fontManager.getBundledFonts() + fontManager.scanSystemAndDeviceFonts()
-                val activeFont = allFonts.firstOrNull { it.id == config.fontId } ?: fontManager.getBundledFonts().firstOrNull()
+                val baseFonts = imported + fontManager.getBundledFonts()
+                val activeFont = baseFonts.firstOrNull { it.id == config.fontId }
+                    ?: fontManager.scanInstalledFontPackages().firstOrNull { it.id == config.fontId }
+                    ?: fontManager.scanSystemAndDeviceFonts().firstOrNull { it.id == config.fontId }
+                    ?: fontManager.getBundledFonts().firstOrNull()
 
                 val clickPending = createWidgetClickPendingIntent(context, config.widgetClickAction)
 

@@ -8,10 +8,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppUiStyle
 import com.example.model.ClockConfig
+import com.example.model.ClockColorMode
 import com.example.model.ClockFontItem
 import com.example.model.ClockLayoutStyle
 import com.example.model.ClockPreset
 import com.example.model.ClockTextureType
+import com.example.model.ColorFlowShape
+import com.example.model.DateFormatStyle
 import com.example.model.FontSourceType
 import com.example.model.TextureTarget
 import com.example.model.WidgetClickAction
@@ -76,6 +79,7 @@ class ClockPreferencesRepository(private val context: Context) {
                 primaryColorHex = 0xFFFFFFFF,
                 secondaryColorHex = 0xFF7BB8FF,
                 useGradient = true,
+                colorMode = ClockColorMode.TWO_TONE,
                 layoutStyle = ClockLayoutStyle.STACKED
             )
         ),
@@ -88,13 +92,34 @@ class ClockPreferencesRepository(private val context: Context) {
                 fontWeight = 600,
                 fontSizeSp = 96f,
                 textureType = ClockTextureType.LIQUID_BEVEL,
-                textureTarget = TextureTarget.BOTH,
+                textureTarget = TextureTarget.DIGITS,
                 translucency = 0.88f,
                 specularRim = 0.92f,
                 primaryColorHex = 0xFFE8F1FF,
                 secondaryColorHex = 0xFF8EC5FF,
                 useGradient = true,
+                colorMode = ClockColorMode.TWO_TONE,
                 layoutStyle = ClockLayoutStyle.HANDS
+            )
+        ),
+        ClockPreset(
+            id = "preset_rainbow_glass",
+            name = "Rainbow Liquid Glass",
+            config = ClockConfig(
+                fontId = "bundled_outfit",
+                fontWidthPercent = 104f,
+                fontWeight = 700,
+                fontSizeSp = 96f,
+                textureType = ClockTextureType.GLASS,
+                textureTarget = TextureTarget.DIGITS,
+                translucency = 0.90f,
+                specularRim = 0.92f,
+                chromaticDispersion = 0.60f,
+                colorMode = ClockColorMode.RAINBOW,
+                colorFlowShape = ColorFlowShape.LINEAR,
+                colorDirectionAngleDeg = 45f,
+                colorStrength = 0.88f,
+                layoutStyle = ClockLayoutStyle.STACKED
             )
         ),
         ClockPreset(
@@ -112,6 +137,7 @@ class ClockPreferencesRepository(private val context: Context) {
                 primaryColorHex = 0xFFE2F1FF,
                 secondaryColorHex = 0xFF38BDF8,
                 useGradient = true,
+                colorMode = ClockColorMode.TWO_TONE,
                 layoutStyle = ClockLayoutStyle.INLINE
             )
         ),
@@ -128,6 +154,7 @@ class ClockPreferencesRepository(private val context: Context) {
                 primaryColorHex = 0xFFFFFFFF,
                 secondaryColorHex = 0xFF7BB8FF,
                 useGradient = false,
+                colorMode = ClockColorMode.SINGLE,
                 layoutStyle = ClockLayoutStyle.STACKED,
                 clearClockMode = true,
                 showAmPm = false
@@ -136,6 +163,7 @@ class ClockPreferencesRepository(private val context: Context) {
     )
 
     private fun serializeConfig(c: ClockConfig): JSONObject = JSONObject().apply {
+        put("proModeEnabled", c.proModeEnabled)
         put("appUiStyle", c.appUiStyle.name)
         put("fontId", c.fontId)
         put("fontWidthPercent", c.fontWidthPercent.toDouble())
@@ -143,6 +171,9 @@ class ClockPreferencesRepository(private val context: Context) {
         put("fontSizeSp", c.fontSizeSp.toDouble())
         put("letterSpacingSp", c.letterSpacingSp.toDouble())
         put("isItalic", c.isItalic)
+        put("hideSystemFonts", c.hideSystemFonts)
+        put("hideExtractedFonts", c.hideExtractedFonts)
+        put("hideFontPackages", c.hideFontPackages)
         put("textureType", c.textureType.name)
         put("textureTarget", c.textureTarget.name)
         put("blurRadiusDp", c.blurRadiusDp.toDouble())
@@ -158,6 +189,11 @@ class ClockPreferencesRepository(private val context: Context) {
         put("primaryColorHex", c.primaryColorHex)
         put("secondaryColorHex", c.secondaryColorHex)
         put("useGradient", c.useGradient)
+        put("colorMode", c.colorMode.name)
+        put("colorFlowShape", c.colorFlowShape.name)
+        put("colorDirectionAngleDeg", c.colorDirectionAngleDeg.toDouble())
+        put("colorStrength", c.colorStrength.toDouble())
+        put("invertColorFlow", c.invertColorFlow)
         put("layoutStyle", c.layoutStyle.name)
         put("widgetClickAction", c.widgetClickAction.name)
         put("is24Hour", c.is24Hour)
@@ -169,35 +205,67 @@ class ClockPreferencesRepository(private val context: Context) {
         put("clearClockMode", c.clearClockMode)
         put("aodPixelShift", c.aodPixelShift)
         put("statusPillText", c.statusPillText)
+        put("rimStrokeWidthDp", c.rimStrokeWidthDp.toDouble())
+        put("bevelDepthDp", c.bevelDepthDp.toDouble())
+        put("cornerFlareIntensity", c.cornerFlareIntensity.toDouble())
+        put("glassCoreContrast", c.glassCoreContrast.toDouble())
+        put("solidOutlineWidthDp", c.solidOutlineWidthDp.toDouble())
+        put("micaDarkVeil", c.micaDarkVeil.toDouble())
+        put("micaGrainScale", c.micaGrainScale.toDouble())
+        put("frostTintStrength", c.frostTintStrength.toDouble())
+        put("shadowOffsetXDp", c.shadowOffsetXDp.toDouble())
+        put("shadowOffsetYDp", c.shadowOffsetYDp.toDouble())
+        put("shadowColorHex", c.shadowColorHex)
+        put("clockTiltDeg", c.clockTiltDeg.toDouble())
+        put("secondsScale", c.secondsScale.toDouble())
+        put("widgetInnerPaddingDp", c.widgetInnerPaddingDp.toDouble())
+        put("handThicknessScale", c.handThicknessScale.toDouble())
+        put("dialTicksAlpha", c.dialTicksAlpha.toDouble())
+        put("dateFormatStyle", c.dateFormatStyle.name)
     }
 
     private fun parseConfig(raw: String): ClockConfig? = runCatching {
         val o = JSONObject(raw)
         val def = ClockConfig()
-        ClockConfig(
-            appUiStyle = enumOrDefault(o.optString("appUiStyle"), def.appUiStyle),
-            fontId = o.optString("fontId", def.fontId),
-            fontWidthPercent = o.optDouble("fontWidthPercent", def.fontWidthPercent.toDouble()).toFloat(),
-            fontWeight = o.optInt("fontWeight", def.fontWeight),
-            fontSizeSp = o.optDouble("fontSizeSp", def.fontSizeSp.toDouble()).toFloat(),
-            letterSpacingSp = o.optDouble("letterSpacingSp", def.letterSpacingSp.toDouble()).toFloat(),
-            isItalic = o.optBoolean("isItalic", def.isItalic),
-            textureType = enumOrDefault(o.optString("textureType"), def.textureType),
-            textureTarget = enumOrDefault(o.optString("textureTarget"), def.textureTarget),
-            blurRadiusDp = o.optDouble("blurRadiusDp", def.blurRadiusDp.toDouble()).toFloat(),
-            translucency = o.optDouble("translucency", def.translucency.toDouble()).toFloat(),
-            glassDarkness = o.optDouble("glassDarkness", def.glassDarkness.toDouble()).toFloat(),
-            specularRim = o.optDouble("specularRim", def.specularRim.toDouble()).toFloat(),
-            sheenEnabled = o.optBoolean("sheenEnabled", def.sheenEnabled),
-            sheenAngleDeg = o.optDouble("sheenAngleDeg", def.sheenAngleDeg.toDouble()).toFloat(),
-            chromaticDispersion = o.optDouble("chromaticDispersion", def.chromaticDispersion.toDouble()).toFloat(),
-            mineralGrain = o.optDouble("mineralGrain", def.mineralGrain.toDouble()).toFloat(),
-            shadowDepth = o.optDouble("shadowDepth", def.shadowDepth.toDouble()).toFloat(),
-            cardCornerRadiusDp = o.optDouble("cardCornerRadiusDp", def.cardCornerRadiusDp.toDouble()).toFloat(),
-            primaryColorHex = o.optLong("primaryColorHex", def.primaryColorHex),
-            secondaryColorHex = o.optLong("secondaryColorHex", def.secondaryColorHex),
-            useGradient = o.optBoolean("useGradient", def.useGradient),
-            layoutStyle = enumOrDefault(o.optString("layoutStyle"), def.layoutStyle),
+            val legacyUseGrad = o.optBoolean("useGradient", def.useGradient)
+            val parsedColorMode = if (o.has("colorMode")) {
+                enumOrDefault(o.optString("colorMode"), def.colorMode)
+            } else {
+                if (legacyUseGrad) ClockColorMode.TWO_TONE else ClockColorMode.SINGLE
+            }
+            ClockConfig(
+                proModeEnabled = o.optBoolean("proModeEnabled", def.proModeEnabled),
+                appUiStyle = enumOrDefault(o.optString("appUiStyle"), def.appUiStyle),
+                fontId = o.optString("fontId", def.fontId),
+                fontWidthPercent = o.optDouble("fontWidthPercent", def.fontWidthPercent.toDouble()).toFloat(),
+                fontWeight = o.optInt("fontWeight", def.fontWeight),
+                fontSizeSp = o.optDouble("fontSizeSp", def.fontSizeSp.toDouble()).toFloat(),
+                letterSpacingSp = o.optDouble("letterSpacingSp", def.letterSpacingSp.toDouble()).toFloat(),
+                isItalic = o.optBoolean("isItalic", def.isItalic),
+                hideSystemFonts = o.optBoolean("hideSystemFonts", def.hideSystemFonts),
+                hideExtractedFonts = o.optBoolean("hideExtractedFonts", def.hideExtractedFonts),
+                hideFontPackages = o.optBoolean("hideFontPackages", def.hideFontPackages),
+                textureType = enumOrDefault(o.optString("textureType"), def.textureType),
+                textureTarget = TextureTarget.DIGITS,
+                blurRadiusDp = o.optDouble("blurRadiusDp", def.blurRadiusDp.toDouble()).toFloat(),
+                translucency = o.optDouble("translucency", def.translucency.toDouble()).toFloat(),
+                glassDarkness = o.optDouble("glassDarkness", def.glassDarkness.toDouble()).toFloat(),
+                specularRim = o.optDouble("specularRim", def.specularRim.toDouble()).toFloat(),
+                sheenEnabled = o.optBoolean("sheenEnabled", def.sheenEnabled),
+                sheenAngleDeg = o.optDouble("sheenAngleDeg", def.sheenAngleDeg.toDouble()).toFloat(),
+                chromaticDispersion = o.optDouble("chromaticDispersion", def.chromaticDispersion.toDouble()).toFloat(),
+                mineralGrain = o.optDouble("mineralGrain", def.mineralGrain.toDouble()).toFloat(),
+                shadowDepth = o.optDouble("shadowDepth", def.shadowDepth.toDouble()).toFloat(),
+                cardCornerRadiusDp = o.optDouble("cardCornerRadiusDp", def.cardCornerRadiusDp.toDouble()).toFloat(),
+                primaryColorHex = o.optLong("primaryColorHex", def.primaryColorHex),
+                secondaryColorHex = o.optLong("secondaryColorHex", def.secondaryColorHex),
+                useGradient = legacyUseGrad,
+                colorMode = parsedColorMode,
+                colorFlowShape = enumOrDefault(o.optString("colorFlowShape"), def.colorFlowShape),
+                colorDirectionAngleDeg = o.optDouble("colorDirectionAngleDeg", def.colorDirectionAngleDeg.toDouble()).toFloat(),
+                colorStrength = o.optDouble("colorStrength", def.colorStrength.toDouble()).toFloat(),
+                invertColorFlow = o.optBoolean("invertColorFlow", def.invertColorFlow),
+                layoutStyle = enumOrDefault(o.optString("layoutStyle"), def.layoutStyle),
             widgetClickAction = enumOrDefault(o.optString("widgetClickAction"), def.widgetClickAction),
             is24Hour = o.optBoolean("is24Hour", def.is24Hour),
             showAmPm = o.optBoolean("showAmPm", def.showAmPm),
@@ -207,7 +275,24 @@ class ClockPreferencesRepository(private val context: Context) {
             showDate = o.optBoolean("showDate", def.showDate),
             clearClockMode = o.optBoolean("clearClockMode", def.clearClockMode),
             aodPixelShift = o.optBoolean("aodPixelShift", def.aodPixelShift),
-            statusPillText = o.optString("statusPillText", def.statusPillText)
+            statusPillText = o.optString("statusPillText", def.statusPillText),
+            rimStrokeWidthDp = o.optDouble("rimStrokeWidthDp", def.rimStrokeWidthDp.toDouble()).toFloat(),
+            bevelDepthDp = o.optDouble("bevelDepthDp", def.bevelDepthDp.toDouble()).toFloat(),
+            cornerFlareIntensity = o.optDouble("cornerFlareIntensity", def.cornerFlareIntensity.toDouble()).toFloat(),
+            glassCoreContrast = o.optDouble("glassCoreContrast", def.glassCoreContrast.toDouble()).toFloat(),
+            solidOutlineWidthDp = o.optDouble("solidOutlineWidthDp", def.solidOutlineWidthDp.toDouble()).toFloat(),
+            micaDarkVeil = o.optDouble("micaDarkVeil", def.micaDarkVeil.toDouble()).toFloat(),
+            micaGrainScale = o.optDouble("micaGrainScale", def.micaGrainScale.toDouble()).toFloat(),
+            frostTintStrength = o.optDouble("frostTintStrength", def.frostTintStrength.toDouble()).toFloat(),
+            shadowOffsetXDp = o.optDouble("shadowOffsetXDp", def.shadowOffsetXDp.toDouble()).toFloat(),
+            shadowOffsetYDp = o.optDouble("shadowOffsetYDp", def.shadowOffsetYDp.toDouble()).toFloat(),
+            shadowColorHex = o.optLong("shadowColorHex", def.shadowColorHex),
+            clockTiltDeg = o.optDouble("clockTiltDeg", def.clockTiltDeg.toDouble()).toFloat(),
+            secondsScale = o.optDouble("secondsScale", def.secondsScale.toDouble()).toFloat(),
+            widgetInnerPaddingDp = o.optDouble("widgetInnerPaddingDp", def.widgetInnerPaddingDp.toDouble()).toFloat(),
+            handThicknessScale = o.optDouble("handThicknessScale", def.handThicknessScale.toDouble()).toFloat(),
+            dialTicksAlpha = o.optDouble("dialTicksAlpha", def.dialTicksAlpha.toDouble()).toFloat(),
+            dateFormatStyle = enumOrDefault(o.optString("dateFormatStyle"), def.dateFormatStyle)
         )
     }.getOrNull()
 

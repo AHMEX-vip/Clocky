@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest a new clock optical material, layout, or customization
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Description
+      description: Describe the optical effect, font tool, color flow, or widget option you'd like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: inspiration
+    attributes:
+      label: Reference / Inspiration (Optional)
+      description: Share details or inspiration (e.g. One UI, iOS Lockscreen, Material 3).

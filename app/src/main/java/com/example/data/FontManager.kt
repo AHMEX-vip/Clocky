@@ -1,6 +1,8 @@
 package com.example.data
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -18,11 +20,18 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 
 class FontManager(private val context: Context) {
 
     private val customFontsDir: File by lazy {
         File(context.filesDir, "custom_fonts").apply {
+            if (!exists()) mkdirs()
+        }
+    }
+
+    private val packageFontsDir: File by lazy {
+        File(context.filesDir, "package_fonts").apply {
             if (!exists()) mkdirs()
         }
     }
@@ -145,6 +154,133 @@ class FontManager(private val context: Context) {
             }
         }
         collected
+    }
+
+    suspend fun scanInstalledFontPackages(): List<ClockFontItem> = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        val installed = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstalledApplications(PackageManager.GET_META_DATA)
+            }
+        }.getOrDefault(emptyList())
+
+        val collected = mutableListOf<ClockFontItem>()
+        val seenIds = mutableSetOf<String>()
+
+        for (appInfo in installed) {
+            if (appInfo.packageName == context.packageName) continue
+            val apkPath = appInfo.publicSourceDir ?: appInfo.sourceDir ?: continue
+            val apkFile = File(apkPath)
+            if (!apkFile.exists() || !apkFile.canRead()) continue
+
+            val pkgLower = appInfo.packageName.lowercase()
+            val label = runCatching { pm.getApplicationLabel(appInfo)?.toString()?.trim() }.getOrNull()
+                ?.takeIf { it.isNotBlank() } ?: appInfo.packageName
+            val labelLower = label.lowercase()
+
+            val isKnownFontPackage = pkgLower.contains("monotype") ||
+                pkgLower.contains("flipfont") ||
+                pkgLower.contains("zfont") ||
+                pkgLower.contains("font") ||
+                pkgLower.contains("lockscreen") ||
+                labelLower.contains("lockscreen") ||
+                labelLower.contains("font")
+
+            val isUserAppSmall = ((appInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0) &&
+                ((appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0) &&
+                apkFile.length() in 4_096L..6_000_000L
+
+            if (!isKnownFontPackage && !isUserAppSmall) continue
+
+            val extracted = extractFontsFromApk(
+                apkFile = apkFile,
+                packageName = appInfo.packageName,
+                appLabel = label
+            )
+            for (item in extracted) {
+                if (seenIds.add(item.id)) {
+                    collected += item
+                }
+            }
+            if (collected.size >= 40) break
+        }
+        collected.sortedBy { it.displayName.lowercase() }
+    }
+
+    internal fun extractFontsFromApk(
+        apkFile: File,
+        packageName: String,
+        appLabel: String
+    ): List<ClockFontItem> {
+        val results = mutableListOf<ClockFontItem>()
+        runCatching {
+            ZipFile(apkFile).use { zip ->
+                val fontEntries = zip.entries().asSequence()
+                    .filter { entry ->
+                        if (entry.isDirectory || entry.size <= 1024L || entry.size > 15_000_000L) return@filter false
+                        val nameLower = entry.name.lowercase()
+                        val inFontFolder = nameLower.startsWith("assets/fonts/") ||
+                            nameLower.startsWith("assets/") ||
+                            nameLower.startsWith("res/font/")
+                        val hasFontExt = nameLower.endsWith(".ttf") ||
+                            nameLower.endsWith(".otf") ||
+                            nameLower.endsWith(".ttc")
+                        val skipNoise = nameLower.contains("emoji") ||
+                            nameLower.contains("materialicons") ||
+                            nameLower.contains("fontawesome") ||
+                            nameLower.contains("fallback")
+                        inFontFolder && hasFontExt && !skipNoise
+                    }
+                    .take(4)
+                    .toList()
+
+                val multiEntry = fontEntries.size > 1
+                val safePkg = packageName.replace(Regex("[^A-Za-z0-9_]"), "_")
+                for (entry in fontEntries) {
+                    val fileName = entry.name.substringAfterLast('/')
+                    val ext = fileName.substringAfterLast('.', "ttf").lowercase()
+                    val entryBase = fileName.substringBeforeLast('.')
+                        .replace(Regex("[^A-Za-z0-9 _-]"), "")
+                        .trim()
+                    val safeEntry = entryBase.replace(Regex("[^A-Za-z0-9_]"), "_").ifEmpty { "font" }
+                    val cachedFile = File(packageFontsDir, "${safePkg}_${safeEntry}.$ext")
+
+                    if (!cachedFile.exists() || cachedFile.length() != entry.size) {
+                        zip.getInputStream(entry).use { input ->
+                            FileOutputStream(cachedFile).use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                    }
+
+                    if (!isValidFontHeader(cachedFile)) {
+                        cachedFile.delete()
+                        continue
+                    }
+
+                    val axes = inspectVariableAxes(cachedFile)
+                    val displayTitle = if (multiEntry && entryBase.isNotBlank()) {
+                        "${appLabel.take(20)} • ${entryBase.take(14)}"
+                    } else {
+                        appLabel.ifBlank { entryBase }.take(30)
+                    }
+
+                    results += ClockFontItem(
+                        id = "pkg_${safePkg}_$safeEntry",
+                        displayName = displayTitle,
+                        sourceType = FontSourceType.FONT_PACKAGE,
+                        filePath = cachedFile.absolutePath,
+                        supportsVariableWidth = axes.hasWidthAxis,
+                        supportsVariableWeight = axes.hasWeightAxis,
+                        category = "Font APK"
+                    )
+                }
+            }
+        }
+        return results
     }
 
     suspend fun importFontFromUri(uri: Uri): Result<ClockFontItem> = withContext(Dispatchers.IO) {

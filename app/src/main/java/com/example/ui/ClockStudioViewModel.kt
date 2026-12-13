@@ -26,6 +26,7 @@ data class ClockStudioUiState(
     val config: ClockConfig = ClockConfig(),
     val bundledFonts: List<ClockFontItem> = emptyList(),
     val importedFonts: List<ClockFontItem> = emptyList(),
+    val packageFonts: List<ClockFontItem> = emptyList(),
     val systemFonts: List<ClockFontItem> = emptyList(),
     val presets: List<ClockPreset> = emptyList(),
     val selectedTab: EditorTab = EditorTab.TYPOGRAPHY,
@@ -33,10 +34,19 @@ data class ClockStudioUiState(
     val isScanningSystemFonts: Boolean = false,
     val showPresetsSheet: Boolean = false,
     val showSavePresetDialog: Boolean = false,
+    val showSettingsMenu: Boolean = false,
     val statusBannerMessage: String? = null
 ) {
     val allFonts: List<ClockFontItem>
-        get() = importedFonts + bundledFonts + systemFonts
+        get() = importedFonts + packageFonts + bundledFonts + systemFonts
+
+    val visibleFonts: List<ClockFontItem>
+        get() = buildList {
+            if (!config.hideExtractedFonts) addAll(importedFonts)
+            if (!config.hideFontPackages) addAll(packageFonts)
+            addAll(bundledFonts)
+            if (!config.hideSystemFonts) addAll(systemFonts)
+        }
 
     val activeFont: ClockFontItem?
         get() = allFonts.firstOrNull { it.id == config.fontId } ?: bundledFonts.firstOrNull()
@@ -87,6 +97,10 @@ class ClockStudioViewModel(application: Application) : AndroidViewModel(applicat
 
     fun setShowSavePresetDialog(show: Boolean) {
         _uiState.update { it.copy(showSavePresetDialog = show) }
+    }
+
+    fun setShowSettingsMenu(show: Boolean) {
+        _uiState.update { it.copy(showSettingsMenu = show) }
     }
 
     fun dismissBanner() {
@@ -165,12 +179,15 @@ class ClockStudioViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             _uiState.update { it.copy(isScanningSystemFonts = true) }
             val system = fontManager.scanSystemAndDeviceFonts()
+            val packages = fontManager.scanInstalledFontPackages()
             _uiState.update { state ->
                 val msg = if (!silent) {
-                    if (system.isEmpty()) "No extra Samsung/system TTF fonts exposed on this device"
-                    else "Found ${system.size} device & Samsung system fonts"
+                    val total = system.size + packages.size
+                    if (total == 0) "No extra font APKs or system TTF fonts exposed on this device"
+                    else "Found ${packages.size} font APK(s) & ${system.size} system font(s)"
                 } else state.statusBannerMessage
                 state.copy(
+                    packageFonts = packages,
                     systemFonts = system,
                     isScanningSystemFonts = false,
                     statusBannerMessage = msg
