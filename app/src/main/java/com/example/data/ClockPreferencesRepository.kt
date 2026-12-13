@@ -14,6 +14,7 @@ import com.example.model.ClockPreset
 import com.example.model.ClockTextureType
 import com.example.model.FontSourceType
 import com.example.model.TextureTarget
+import com.example.model.WidgetClickAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -146,7 +147,9 @@ class ClockPreferencesRepository(private val context: Context) {
         put("textureTarget", c.textureTarget.name)
         put("blurRadiusDp", c.blurRadiusDp.toDouble())
         put("translucency", c.translucency.toDouble())
+        put("glassDarkness", c.glassDarkness.toDouble())
         put("specularRim", c.specularRim.toDouble())
+        put("sheenAngleDeg", c.sheenAngleDeg.toDouble())
         put("chromaticDispersion", c.chromaticDispersion.toDouble())
         put("mineralGrain", c.mineralGrain.toDouble())
         put("shadowDepth", c.shadowDepth.toDouble())
@@ -155,6 +158,7 @@ class ClockPreferencesRepository(private val context: Context) {
         put("secondaryColorHex", c.secondaryColorHex)
         put("useGradient", c.useGradient)
         put("layoutStyle", c.layoutStyle.name)
+        put("widgetClickAction", c.widgetClickAction.name)
         put("is24Hour", c.is24Hour)
         put("showAmPm", c.showAmPm)
         put("showSeconds", c.showSeconds)
@@ -181,7 +185,9 @@ class ClockPreferencesRepository(private val context: Context) {
             textureTarget = enumOrDefault(o.optString("textureTarget"), def.textureTarget),
             blurRadiusDp = o.optDouble("blurRadiusDp", def.blurRadiusDp.toDouble()).toFloat(),
             translucency = o.optDouble("translucency", def.translucency.toDouble()).toFloat(),
+            glassDarkness = o.optDouble("glassDarkness", def.glassDarkness.toDouble()).toFloat(),
             specularRim = o.optDouble("specularRim", def.specularRim.toDouble()).toFloat(),
+            sheenAngleDeg = o.optDouble("sheenAngleDeg", def.sheenAngleDeg.toDouble()).toFloat(),
             chromaticDispersion = o.optDouble("chromaticDispersion", def.chromaticDispersion.toDouble()).toFloat(),
             mineralGrain = o.optDouble("mineralGrain", def.mineralGrain.toDouble()).toFloat(),
             shadowDepth = o.optDouble("shadowDepth", def.shadowDepth.toDouble()).toFloat(),
@@ -190,6 +196,7 @@ class ClockPreferencesRepository(private val context: Context) {
             secondaryColorHex = o.optLong("secondaryColorHex", def.secondaryColorHex),
             useGradient = o.optBoolean("useGradient", def.useGradient),
             layoutStyle = enumOrDefault(o.optString("layoutStyle"), def.layoutStyle),
+            widgetClickAction = enumOrDefault(o.optString("widgetClickAction"), def.widgetClickAction),
             is24Hour = o.optBoolean("is24Hour", def.is24Hour),
             showAmPm = o.optBoolean("showAmPm", def.showAmPm),
             showSeconds = o.optBoolean("showSeconds", def.showSeconds),

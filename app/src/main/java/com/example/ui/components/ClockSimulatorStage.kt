@@ -288,28 +288,30 @@ private fun ClockCardBackdropLayer(
         }
 
         ClockTextureType.GLASS -> {
-            // Crisp iPhone Liquid Glass card: clear optical glass + prism refraction + 3D meniscus rim (no blur!)
+            // Optical Liquid Glass card respecting glassDarkness, useGradient, and prism dispersion
+            val darkness = config.glassDarkness.coerceIn(0f, 1f)
             val rimAlpha = (0.34f + config.specularRim * 0.64f).coerceIn(0f, 0.98f)
             val prism = config.chromaticDispersion.coerceIn(0f, 1f)
+            val shadedPrimary = shadeComposeColor(primary, darkness)
+            val shadedSecondary = shadeComposeColor(secondary, darkness)
+            val edgeEnd = if (config.useGradient) shadedSecondary else shadedPrimary
 
             Box(
                 modifier = modifier
                     .clip(shape)
                     .background(
                         Brush.linearGradient(
-                            0.0f to Color.White.copy(alpha = 0.22f * alpha),
-                            0.42f to Color.White.copy(alpha = 0.03f * alpha),
-                            0.74f to Color(0xFF5CE1FF).copy(alpha = 0.09f * prism * alpha),
-                            1.0f to secondary.copy(alpha = 0.18f * alpha)
+                            0.0f to shadedPrimary.copy(alpha = (0.20f + darkness * 0.42f) * alpha),
+                            0.45f to shadeComposeColor(Color(0xFF101622), darkness * 0.6f).copy(alpha = (0.06f + darkness * 0.58f) * alpha),
+                            1.0f to edgeEnd.copy(alpha = (0.18f + darkness * 0.36f) * alpha)
                         )
                     )
                     .border(
                         width = (1.1f + config.specularRim * 1.25f).dp,
                         brush = Brush.linearGradient(
-                            0.0f to Color.White.copy(alpha = rimAlpha),
-                            0.35f to Color(0xFF7CE7FF).copy(alpha = rimAlpha * (0.20f + prism * 0.45f)),
-                            0.65f to Color(0xFFC084FC).copy(alpha = rimAlpha * (0.14f + prism * 0.38f)),
-                            1.0f to secondary.copy(alpha = rimAlpha * 0.78f)
+                            0.0f to shadedPrimary.copy(alpha = rimAlpha),
+                            0.42f to shadedPrimary.copy(alpha = rimAlpha * (0.22f + prism * 0.30f)),
+                            1.0f to edgeEnd.copy(alpha = rimAlpha * 0.78f)
                         ),
                         shape = shape
                     )
@@ -317,29 +319,30 @@ private fun ClockCardBackdropLayer(
         }
 
         ClockTextureType.LIQUID_BEVEL -> {
-            // Extracted from reference screenshots: smoky translucent capsule, soft milky inner bevel,
-            // crisp outer glass rim, and pinpoint white specular corner glints at top-left & bottom-right!
+            val darkness = config.glassDarkness.coerceIn(0f, 1f)
             val rimAlpha = (0.45f + config.specularRim * 0.55f).coerceIn(0f, 1f)
+            val shadedPrimary = shadeComposeColor(primary, darkness)
+            val shadedSecondary = if (config.useGradient) shadeComposeColor(secondary, darkness) else shadedPrimary
             Box(
                 modifier = modifier
                     .clip(shape)
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF0A0F18).copy(alpha = 0.42f * alpha),
-                                Color(0xFF1A2538).copy(alpha = 0.58f * alpha),
-                                primary.copy(alpha = 0.18f * alpha)
+                                Color(0xFF06090F).copy(alpha = (0.42f + darkness * 0.46f) * alpha),
+                                shadeComposeColor(Color(0xFF1A2538), darkness).copy(alpha = (0.58f + darkness * 0.34f) * alpha),
+                                shadedPrimary.copy(alpha = 0.22f * alpha)
                             )
                         )
                     )
                     .drawBehind {
-                        // Inward soft milky bevel ring
+                        // Inward soft bevel ring
                         val bevelWidth = (10f + config.specularRim * 8f).dp.toPx()
                         drawRoundRect(
                             brush = Brush.linearGradient(
-                                0.0f to Color.White.copy(alpha = 0.22f * rimAlpha),
+                                0.0f to shadedPrimary.copy(alpha = 0.24f * rimAlpha),
                                 0.5f to Color.Transparent,
-                                1.0f to secondary.copy(alpha = 0.20f * rimAlpha)
+                                1.0f to shadedSecondary.copy(alpha = 0.22f * rimAlpha)
                             ),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(
                                 config.cardCornerRadiusDp.dp.toPx(),
@@ -348,14 +351,14 @@ private fun ClockCardBackdropLayer(
                             style = Stroke(width = bevelWidth)
                         )
 
-                        // Pinpoint corner specular flares (top-left & bottom-right) matching screenshot look
+                        // Pinpoint corner specular flares (tinted & darkened cleanly with glassDarkness)
                         val flareRadius = min(size.width, size.height) * 0.26f
                         val tlCenter = Offset(size.width * 0.12f, size.height * 0.08f)
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.72f * rimAlpha),
-                                    Color.White.copy(alpha = 0.18f * rimAlpha),
+                                    shadedPrimary.copy(alpha = 0.72f * rimAlpha),
+                                    shadedPrimary.copy(alpha = 0.18f * rimAlpha),
                                     Color.Transparent
                                 ),
                                 center = tlCenter,
@@ -368,8 +371,8 @@ private fun ClockCardBackdropLayer(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.58f * rimAlpha),
-                                    secondary.copy(alpha = 0.22f * rimAlpha),
+                                    shadedSecondary.copy(alpha = 0.58f * rimAlpha),
+                                    shadedSecondary.copy(alpha = 0.22f * rimAlpha),
                                     Color.Transparent
                                 ),
                                 center = brCenter,
@@ -382,10 +385,10 @@ private fun ClockCardBackdropLayer(
                     .border(
                         width = (1.0f + config.specularRim * 1.1f).dp,
                         brush = Brush.linearGradient(
-                            0.0f to Color.White.copy(alpha = 0.95f * rimAlpha),
-                            0.42f to Color.White.copy(alpha = 0.18f * rimAlpha),
-                            0.72f to secondary.copy(alpha = 0.30f * rimAlpha),
-                            1.0f to Color.White.copy(alpha = 0.82f * rimAlpha)
+                            0.0f to shadedPrimary.copy(alpha = 0.95f * rimAlpha),
+                            0.42f to shadedPrimary.copy(alpha = (if (config.useGradient) 0.18f else 0.72f) * rimAlpha),
+                            0.72f to shadedSecondary.copy(alpha = 0.34f * rimAlpha),
+                            1.0f to shadedPrimary.copy(alpha = 0.82f * rimAlpha)
                         ),
                         shape = shape
                     )
@@ -739,6 +742,7 @@ private fun AnalogHandsClock(
     val alpha = config.translucency.coerceIn(0.2f, 1f)
     val rim = config.specularRim.coerceIn(0f, 1f)
     val prism = config.chromaticDispersion.coerceIn(0f, 1f)
+    val darkness = config.glassDarkness.coerceIn(0f, 1f)
     val blurDp = config.blurRadiusDp.coerceIn(2f, 28f)
 
     val hourAngleDeg = ((hour12 % 12) + minuteInt / 60f) * 30f - 90f
@@ -760,6 +764,9 @@ private fun AnalogHandsClock(
                     alpha = alpha * 0.75f,
                     rim = rim,
                     prism = prism,
+                    darkness = darkness,
+                    useGradient = config.useGradient,
+                    sheenAngleDeg = config.sheenAngleDeg,
                     shadowDepth = 0f,
                     hourAngleDeg = hourAngleDeg,
                     minAngleDeg = minAngleDeg,
@@ -778,6 +785,9 @@ private fun AnalogHandsClock(
                 alpha = alpha,
                 rim = rim,
                 prism = prism,
+                darkness = darkness,
+                useGradient = config.useGradient,
+                sheenAngleDeg = config.sheenAngleDeg,
                 shadowDepth = config.shadowDepth,
                 hourAngleDeg = hourAngleDeg,
                 minAngleDeg = minAngleDeg,
@@ -796,6 +806,9 @@ private fun DrawScope.drawAnalogClockPrimitives(
     alpha: Float,
     rim: Float,
     prism: Float,
+    darkness: Float,
+    useGradient: Boolean,
+    sheenAngleDeg: Float,
     shadowDepth: Float,
     hourAngleDeg: Float,
     minAngleDeg: Float,
@@ -806,6 +819,11 @@ private fun DrawScope.drawAnalogClockPrimitives(
     val cx = size.width / 2f
     val cy = size.height / 2f
     val radius = min(size.width, size.height) * 0.46f
+    val shadedPrimary = shadeComposeColor(primary, darkness)
+    val shadedSecondary = if (useGradient) shadeComposeColor(secondary, darkness) else shadedPrimary
+    val sheenRad = sheenAngleDeg * (PI / 180.0)
+    val gStart = Offset(cx - (cos(sheenRad) * radius).toFloat(), cy - (sin(sheenRad) * radius).toFloat())
+    val gEnd = Offset(cx + (cos(sheenRad) * radius).toFloat(), cy + (sin(sheenRad) * radius).toFloat())
 
     if (frostUnderlayOnly) {
         drawCircle(
@@ -834,22 +852,38 @@ private fun DrawScope.drawAnalogClockPrimitives(
             ClockTextureType.GLASS -> {
                 drawCircle(
                     brush = Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.16f * alpha),
-                            Color.Transparent,
-                            secondary.copy(alpha = 0.16f * alpha)
-                        )
+                        colors = listOf(
+                            shadedPrimary.copy(alpha = (0.18f + darkness * 0.44f) * alpha),
+                            shadeComposeColor(Color(0xFF101622), darkness).copy(alpha = (0.06f + darkness * 0.56f) * alpha),
+                            shadedSecondary.copy(alpha = (0.18f + darkness * 0.36f) * alpha)
+                        ),
+                        start = gStart,
+                        end = gEnd
                     ),
                     radius = radius,
                     center = Offset(cx, cy)
                 )
+                val midAlpha = if (useGradient) 0.20f * rim else 0.72f * rim
+                val bezelBrush = if (prism > 0.03f) {
+                    Brush.linearGradient(
+                        0.0f to shadedPrimary.copy(alpha = 0.92f * rim),
+                        0.45f to shadeComposeColor(Color(0xFF5CE1FF), darkness * 0.85f).copy(alpha = prism * 0.68f * rim),
+                        0.75f to shadeComposeColor(Color(0xFFC084FC), darkness * 0.85f).copy(alpha = prism * 0.56f * rim),
+                        1.0f to shadedSecondary.copy(alpha = 0.78f * rim),
+                        start = gStart,
+                        end = gEnd
+                    )
+                } else {
+                    Brush.linearGradient(
+                        0.0f to shadedPrimary.copy(alpha = 0.92f * rim),
+                        0.50f to shadedPrimary.copy(alpha = midAlpha),
+                        1.0f to shadedSecondary.copy(alpha = 0.78f * rim),
+                        start = gStart,
+                        end = gEnd
+                    )
+                }
                 drawCircle(
-                    brush = Brush.linearGradient(
-                        0.0f to Color.White.copy(alpha = 0.92f * rim),
-                        0.45f to Color(0xFF5CE1FF).copy(alpha = (0.25f + prism * 0.45f) * rim),
-                        0.75f to Color(0xFFC084FC).copy(alpha = (0.20f + prism * 0.35f) * rim),
-                        1.0f to secondary.copy(alpha = 0.75f * rim)
-                    ),
+                    brush = bezelBrush,
                     radius = radius,
                     center = Offset(cx, cy),
                     style = Stroke(width = (1.6f + rim * 1.4f).dp.toPx())
@@ -859,9 +893,9 @@ private fun DrawScope.drawAnalogClockPrimitives(
                 drawCircle(
                     brush = Brush.radialGradient(
                         listOf(
-                            Color(0xFF0A0F18).copy(alpha = 0.55f * alpha),
-                            Color(0xFF1E293B).copy(alpha = 0.65f * alpha),
-                            primary.copy(alpha = 0.22f * alpha)
+                            Color(0xFF06090F).copy(alpha = (0.45f + darkness * 0.45f) * alpha),
+                            shadeComposeColor(Color(0xFF1E293B), darkness).copy(alpha = (0.60f + darkness * 0.32f) * alpha),
+                            shadedPrimary.copy(alpha = 0.22f * alpha)
                         )
                     ),
                     radius = radius,
@@ -870,26 +904,39 @@ private fun DrawScope.drawAnalogClockPrimitives(
                 // Soft inner bevel glow
                 drawCircle(
                     brush = Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = 0.24f * rim), Color.Transparent, secondary.copy(alpha = 0.22f * rim))
+                        colors = listOf(
+                            shadedPrimary.copy(alpha = 0.24f * rim),
+                            Color.Transparent,
+                            shadedSecondary.copy(alpha = 0.22f * rim)
+                        ),
+                        start = gStart,
+                        end = gEnd
                     ),
                     radius = radius - 4.dp.toPx(),
                     center = Offset(cx, cy),
                     style = Stroke(width = 8.dp.toPx())
                 )
-                // Pinpoint top-left & bottom-right specular glints
+                // Pinpoint top-left specular glint
                 val tl = Offset(cx - radius * 0.68f, cy - radius * 0.68f)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.85f * rim), Color.Transparent),
+                        listOf(shadedPrimary.copy(alpha = 0.78f * rim), Color.Transparent),
                         center = tl,
                         radius = radius * 0.32f
                     ),
                     radius = radius * 0.32f,
                     center = tl
                 )
+                val bevelMid = if (useGradient) 0.16f * rim else 0.72f * rim
                 drawCircle(
                     brush = Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = 0.95f * rim), Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.80f * rim))
+                        colors = listOf(
+                            shadedPrimary.copy(alpha = 0.95f * rim),
+                            shadedPrimary.copy(alpha = bevelMid),
+                            shadedSecondary.copy(alpha = 0.80f * rim)
+                        ),
+                        start = gStart,
+                        end = gEnd
                     ),
                     radius = radius,
                     center = Offset(cx, cy),
@@ -954,10 +1001,14 @@ private fun DrawScope.drawAnalogClockPrimitives(
 
     val handPrimaryBrush = when (effectiveTexture) {
         ClockTextureType.GLASS -> Brush.linearGradient(
-            listOf(Color.White.copy(alpha = 0.95f * alpha), secondary.copy(alpha = 0.65f * alpha))
+            colors = listOf(shadedPrimary.copy(alpha = 0.95f * alpha), shadedSecondary.copy(alpha = 0.65f * alpha)),
+            start = gStart,
+            end = gEnd
         )
         ClockTextureType.LIQUID_BEVEL -> Brush.linearGradient(
-            listOf(Color.White.copy(alpha = 0.95f * alpha), primary.copy(alpha = 0.55f * alpha), secondary.copy(alpha = 0.85f * alpha))
+            colors = listOf(shadedPrimary.copy(alpha = 0.95f * alpha), shadedPrimary.copy(alpha = 0.55f * alpha), shadedSecondary.copy(alpha = 0.85f * alpha)),
+            start = gStart,
+            end = gEnd
         )
         ClockTextureType.BLUR -> Brush.linearGradient(
             listOf(Color.White.copy(alpha = 0.62f * alpha), secondary.copy(alpha = 0.48f * alpha))
@@ -1143,6 +1194,7 @@ private fun ClockGlyphCanvasText(
             if (text.isEmpty()) return@Canvas
 
             val alphaFactor = config.translucency.coerceIn(0.15f, 1f)
+            val darkness = config.glassDarkness.coerceIn(0f, 1f)
             val prism = config.chromaticDispersion.coerceIn(0f, 1f)
             val rim = config.specularRim.coerceIn(0f, 1f)
 
@@ -1208,6 +1260,8 @@ private fun ClockGlyphCanvasText(
                     config.primaryColorHex * 31L +
                     config.secondaryColorHex * 17L +
                     (alphaFactor * 100f).roundToInt().toLong() * 13L +
+                    (darkness * 100f).roundToInt().toLong() * 11L +
+                    config.sheenAngleDeg.roundToInt().toLong() * 9L +
                     (prism * 100f).roundToInt().toLong() * 7L +
                     (rim * 100f).roundToInt().toLong() * 5L +
                     (if (config.useGradient) 1L else 0L)
@@ -1215,12 +1269,26 @@ private fun ClockGlyphCanvasText(
 
             if (shaderCache.styleKey != newStyleKey) {
                 shaderCache.styleKey = newStyleKey
+                val shadedPrimary = shadeComposeColor(primaryColor, darkness)
+                val shadedSecondary = if (config.useGradient) {
+                    shadeComposeColor(secondaryColor, darkness)
+                } else {
+                    shadedPrimary
+                }
+                val angleRad = config.sheenAngleDeg * (PI / 180.0)
+                val halfW = (size.width * 0.44f).coerceAtLeast(32f)
+                val halfH = ((botY - topY) * 0.54f).coerceAtLeast(24f)
+                val midY = (topY + botY) / 2f
+                val gx1 = centerX - (cos(angleRad) * halfW).toFloat()
+                val gy1 = midY - (sin(angleRad) * halfH).toFloat()
+                val gx2 = centerX + (cos(angleRad) * halfW).toFloat()
+                val gy2 = midY + (sin(angleRad) * halfH).toFloat()
+
                 when (effectiveTexture) {
                     ClockTextureType.SOLID -> {
                         shaderCache.fillShader = if (config.useGradient) {
                             LinearGradient(
-                                0f, topY,
-                                size.width, botY,
+                                gx1, gy1, gx2, gy2,
                                 primaryColor.copy(alpha = alphaFactor).toArgb(),
                                 secondaryColor.copy(alpha = alphaFactor).toArgb(),
                                 Shader.TileMode.CLAMP
@@ -1230,80 +1298,91 @@ private fun ClockGlyphCanvasText(
                         shaderCache.specularShader = null
                     }
                     ClockTextureType.GLASS -> {
-                        val topAlpha = (alphaFactor * 0.42f).coerceIn(0.10f, 0.56f)
-                        val midAlpha = (alphaFactor * 0.08f).coerceIn(0.03f, 0.20f)
-                        val botAlpha = (alphaFactor * 0.28f).coerceIn(0.08f, 0.44f)
+                        // Glass interior darkens cleanly with glassDarkness & respects primary/secondary/useGradient
+                        val topAlpha = (alphaFactor * (0.34f + darkness * 0.50f)).coerceIn(0.10f, 0.92f)
+                        val midAlpha = (alphaFactor * (0.08f + darkness * 0.62f)).coerceIn(0.03f, 0.88f)
+                        val botAlpha = (alphaFactor * (0.28f + darkness * 0.52f)).coerceIn(0.08f, 0.90f)
+                        val coreMid = shadeComposeColor(primaryColor, (darkness + 0.45f).coerceIn(0f, 1f))
                         shaderCache.fillShader = LinearGradient(
-                            centerX - 36f, topY,
-                            centerX + 46f, botY,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
-                                Color.White.copy(alpha = topAlpha).toArgb(),
-                                primaryColor.copy(alpha = midAlpha).toArgb(),
-                                secondaryColor.copy(alpha = botAlpha).toArgb()
+                                shadedPrimary.copy(alpha = topAlpha).toArgb(),
+                                coreMid.copy(alpha = midAlpha).toArgb(),
+                                shadedSecondary.copy(alpha = botAlpha).toArgb()
                             ),
                             floatArrayOf(0f, 0.48f, 1f),
                             Shader.TileMode.CLAMP
                         )
-                        val prismCyan = Color(0xFF5CE1FF).copy(alpha = (0.35f + prism * 0.55f) * rim)
-                        val prismViolet = Color(0xFFC084FC).copy(alpha = (0.20f + prism * 0.50f) * rim)
-                        shaderCache.causticShader = LinearGradient(
-                            0f, topY,
-                            size.width, botY,
-                            intArrayOf(
-                                Color.Transparent.toArgb(),
-                                prismCyan.toArgb(),
-                                secondaryColor.copy(alpha = 0.65f * rim).toArgb(),
-                                prismViolet.toArgb()
-                            ),
-                            floatArrayOf(0f, 0.45f, 0.78f, 1f),
-                            Shader.TileMode.CLAMP
-                        )
+
+                        // Chromatic prism edge dispersion ONLY appears when prism > 0; otherwise stays pure edge color
+                        if (prism > 0.03f) {
+                            val prismCyan = shadeComposeColor(Color(0xFF5CE1FF), darkness * 0.85f)
+                                .copy(alpha = prism * 0.82f * rim)
+                            val prismViolet = shadeComposeColor(Color(0xFFC084FC), darkness * 0.85f)
+                                .copy(alpha = prism * 0.72f * rim)
+                            shaderCache.causticShader = LinearGradient(
+                                gx1, gy1, gx2, gy2,
+                                intArrayOf(
+                                    Color.Transparent.toArgb(),
+                                    prismCyan.toArgb(),
+                                    shadedSecondary.copy(alpha = 0.65f * rim).toArgb(),
+                                    prismViolet.toArgb()
+                                ),
+                                floatArrayOf(0f, 0.45f, 0.78f, 1f),
+                                Shader.TileMode.CLAMP
+                            )
+                        } else {
+                            shaderCache.causticShader = null
+                        }
+
+                        // Specular slice highlight respects glassDarkness, useGradient, and sheenAngleDeg
+                        val sliceMidAlpha = if (config.useGradient) 0.18f * rim else 0.75f * rim
                         shaderCache.specularShader = LinearGradient(
-                            0f, topY,
-                            size.width, botY,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
-                                Color.White.copy(alpha = 0.96f * rim).toArgb(),
-                                Color.White.copy(alpha = 0.16f * rim).toArgb(),
-                                secondaryColor.copy(alpha = 0.52f * rim).toArgb()
+                                shadedPrimary.copy(alpha = 0.95f * rim).toArgb(),
+                                shadedPrimary.copy(alpha = sliceMidAlpha).toArgb(),
+                                shadedSecondary.copy(alpha = 0.78f * rim).toArgb()
                             ),
                             floatArrayOf(0f, 0.48f, 1f),
                             Shader.TileMode.CLAMP
                         )
                     }
                     ClockTextureType.LIQUID_BEVEL -> {
-                        // Smoky translucent center fading toward icy inner edge (from user's screenshots)
+                        val centerDark = Color(0xFF06090F).copy(alpha = (0.36f + darkness * 0.56f) * alphaFactor)
+                        val edgeTintA = shadeComposeColor(primaryColor, (0.35f + darkness * 0.60f).coerceIn(0f, 1f))
+                            .copy(alpha = (0.42f + darkness * 0.45f) * alphaFactor)
+                        val edgeTintB = if (config.useGradient) {
+                            shadeComposeColor(secondaryColor, (0.25f + darkness * 0.65f).coerceIn(0f, 1f))
+                                .copy(alpha = (0.34f + darkness * 0.48f) * alphaFactor)
+                        } else edgeTintA
+
                         shaderCache.fillShader = LinearGradient(
-                            0f, topY,
-                            size.width, botY,
-                            intArrayOf(
-                                Color(0xFF1A2538).copy(alpha = 0.48f * alphaFactor).toArgb(),
-                                Color(0xFF0A0F18).copy(alpha = 0.30f * alphaFactor).toArgb(),
-                                secondaryColor.copy(alpha = 0.24f * alphaFactor).toArgb()
-                            ),
+                            gx1, gy1, gx2, gy2,
+                            intArrayOf(edgeTintA.toArgb(), centerDark.toArgb(), edgeTintB.toArgb()),
                             floatArrayOf(0f, 0.5f, 1f),
                             Shader.TileMode.CLAMP
                         )
-                        // Soft inward milky bevel glow
+                        // Inward bevel halo respects darkness & primary/secondary colors
                         shaderCache.causticShader = LinearGradient(
-                            0f, topY,
-                            size.width, botY,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
-                                Color.White.copy(alpha = 0.26f * rim).toArgb(),
+                                shadedPrimary.copy(alpha = 0.28f * rim).toArgb(),
                                 Color.Transparent.toArgb(),
-                                primaryColor.copy(alpha = 0.24f * rim).toArgb()
+                                shadedSecondary.copy(alpha = 0.24f * rim).toArgb()
                             ),
                             floatArrayOf(0f, 0.5f, 1f),
                             Shader.TileMode.CLAMP
                         )
-                        // Razor-sharp outer contour with bright top-left & bottom-right corner glints
+                        // Outer crisp bevel slice contour with corner glints
+                        val midAlpha = if (config.useGradient) 0.18f * rim else 0.72f * rim
                         shaderCache.specularShader = LinearGradient(
-                            0f, topY,
-                            size.width, botY,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
-                                Color.White.copy(alpha = 0.98f * rim).toArgb(),
-                                Color.White.copy(alpha = 0.16f * rim).toArgb(),
-                                secondaryColor.copy(alpha = 0.30f * rim).toArgb(),
-                                Color.White.copy(alpha = 0.88f * rim).toArgb()
+                                shadedPrimary.copy(alpha = 0.96f * rim).toArgb(),
+                                shadedPrimary.copy(alpha = midAlpha).toArgb(),
+                                shadedSecondary.copy(alpha = 0.42f * rim).toArgb(),
+                                shadedPrimary.copy(alpha = 0.88f * rim).toArgb()
                             ),
                             floatArrayOf(0f, 0.42f, 0.72f, 1f),
                             Shader.TileMode.CLAMP
@@ -1311,10 +1390,9 @@ private fun ClockGlyphCanvasText(
                     }
                     ClockTextureType.BLUR -> {
                         shaderCache.fillShader = LinearGradient(
-                            0f, topY,
-                            size.width, botY,
+                            gx1, gy1, gx2, gy2,
                             primaryColor.copy(alpha = 0.30f * alphaFactor).toArgb(),
-                            secondaryColor.copy(alpha = 0.24f * alphaFactor).toArgb(),
+                            (if (config.useGradient) secondaryColor else primaryColor).copy(alpha = 0.24f * alphaFactor).toArgb(),
                             Shader.TileMode.CLAMP
                         )
                         shaderCache.causticShader = null
@@ -1322,10 +1400,10 @@ private fun ClockGlyphCanvasText(
                     }
                     ClockTextureType.MICA -> {
                         val micaTop = primaryColor.copy(alpha = (alphaFactor * 0.78f).coerceIn(0.25f, 0.92f))
-                        val micaMid = secondaryColor.copy(alpha = (alphaFactor * 0.56f).coerceIn(0.18f, 0.78f))
+                        val micaMid = (if (config.useGradient) secondaryColor else primaryColor)
+                            .copy(alpha = (alphaFactor * 0.56f).coerceIn(0.18f, 0.78f))
                         shaderCache.fillShader = LinearGradient(
-                            0f, topY,
-                            size.width, botY,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
                                 micaTop.toArgb(),
                                 micaMid.toArgb(),
@@ -1369,21 +1447,21 @@ private fun ClockGlyphCanvasText(
                     fillPaint.shader = shaderCache.fillShader
                     drawContext.canvas.nativeCanvas.drawText(text, centerX, centerY, fillPaint)
 
-                    if (prism > 0.05f || rim > 0.05f) {
+                    if (shaderCache.causticShader != null && rim > 0.05f) {
                         rimPaint.set(fillPaint)
                         rimPaint.style = Paint.Style.STROKE
                         rimPaint.strokeWidth = 1.8f + rim * 1.5f
                         rimPaint.shader = shaderCache.causticShader
-                        val shift = 1.1f + prism * 1.4f
+                        val shift = 1.0f + prism * 1.4f
                         drawContext.canvas.nativeCanvas.drawText(text, centerX + shift, centerY + shift, rimPaint)
                     }
 
                     if (rim > 0.03f) {
                         rimPaint.set(fillPaint)
                         rimPaint.style = Paint.Style.STROKE
-                        rimPaint.strokeWidth = 2.1f + rim * 2.1f
+                        rimPaint.strokeWidth = 2.0f + rim * 2.0f
                         rimPaint.shader = shaderCache.specularShader
-                        drawContext.canvas.nativeCanvas.drawText(text, centerX - 1.1f, centerY - 1.1f, rimPaint)
+                        drawContext.canvas.nativeCanvas.drawText(text, centerX - 1.0f, centerY - 1.0f, rimPaint)
                     }
                 }
 
@@ -1480,3 +1558,14 @@ private fun configureGlyphGeometry(
         paint.textSize *= (maxHeight / measuredH)
     }
 }
+
+private fun shadeComposeColor(base: Color, darkness: Float): Color {
+    val d = darkness.coerceIn(0f, 1f) * 0.90f
+    return Color(
+        red = base.red * (1f - d) + 0.02f * d,
+        green = base.green * (1f - d) + 0.03f * d,
+        blue = base.blue * (1f - d) + 0.05f * d,
+        alpha = base.alpha
+    )
+}
+

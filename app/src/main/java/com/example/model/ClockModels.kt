@@ -25,6 +25,12 @@ enum class TextureTarget(val label: String) {
     BOTH("Both")
 }
 
+enum class WidgetClickAction(val label: String, val subtitle: String) {
+    OPEN_APP("OneClock", "Open clock customization"),
+    SAMSUNG_CLOCK("Samsung Clock", "Open Clock / Alarms app"),
+    NOTHING("Nothing", "Disable tap on widget")
+}
+
 enum class FontSourceType(val badge: String) {
     BUNDLED("Studio"),
     IMPORTED_FILE("Imported"),
@@ -54,8 +60,10 @@ data class ClockConfig(
     val textureTarget: TextureTarget = TextureTarget.DIGITS,
     val blurRadiusDp: Float = 10f,
     val translucency: Float = 0.85f,
+    val glassDarkness: Float = 0.15f,
     val specularRim: Float = 0.85f,
-    val chromaticDispersion: Float = 0.55f,
+    val sheenAngleDeg: Float = 38f,
+    val chromaticDispersion: Float = 0.35f,
     val mineralGrain: Float = 0.35f,
     val shadowDepth: Float = 0.45f,
     val cardCornerRadiusDp: Float = 32f,
@@ -63,6 +71,7 @@ data class ClockConfig(
     val secondaryColorHex: Long = 0xFF7BB8FF,
     val useGradient: Boolean = true,
     val layoutStyle: ClockLayoutStyle = ClockLayoutStyle.STACKED,
+    val widgetClickAction: WidgetClickAction = WidgetClickAction.OPEN_APP,
     val is24Hour: Boolean = false,
     val showAmPm: Boolean = true,
     val showSeconds: Boolean = true,

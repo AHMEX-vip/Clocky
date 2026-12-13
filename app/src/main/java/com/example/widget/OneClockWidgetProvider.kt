@@ -8,11 +8,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
 import com.example.data.ClockPreferencesRepository
 import com.example.data.FontManager
+import com.example.model.WidgetClickAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -72,15 +74,7 @@ class OneClockWidgetProvider : AppWidgetProvider() {
                 val allFonts = imported + fontManager.getBundledFonts() + fontManager.scanSystemAndDeviceFonts()
                 val activeFont = allFonts.firstOrNull { it.id == config.fontId } ?: fontManager.getBundledFonts().firstOrNull()
 
-                val launchIntent = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                }
-                val launchPending = PendingIntent.getActivity(
-                    context,
-                    0,
-                    launchIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+                val clickPending = createWidgetClickPendingIntent(context, config.widgetClickAction)
 
                 for (widgetId in appWidgetIds) {
                     val options = appWidgetManager.getAppWidgetOptions(widgetId)
@@ -98,13 +92,47 @@ class OneClockWidgetProvider : AppWidgetProvider() {
 
                     val views = RemoteViews(context.packageName, R.layout.widget_oneclock).apply {
                         setImageViewBitmap(R.id.widget_clock_image, bitmap)
-                        setOnClickPendingIntent(R.id.widget_root, launchPending)
+                        if (clickPending != null) {
+                            setOnClickPendingIntent(R.id.widget_root, clickPending)
+                        } else {
+                            setOnClickPendingIntent(R.id.widget_root, null)
+                        }
                     }
                     appWidgetManager.updateAppWidget(widgetId, views)
                 }
             } finally {
                 pendingResult.finish()
             }
+        }
+    }
+
+    private fun createWidgetClickPendingIntent(
+        context: Context,
+        action: WidgetClickAction
+    ): PendingIntent? {
+        val targetIntent: Intent? = when (action) {
+            WidgetClickAction.OPEN_APP -> Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            WidgetClickAction.SAMSUNG_CLOCK -> {
+                val pm = context.packageManager
+                val samsungClock = pm.getLaunchIntentForPackage("com.sec.android.app.clockpackage")
+                    ?: pm.getLaunchIntentForPackage("com.google.android.deskclock")
+                    ?: pm.getLaunchIntentForPackage("com.android.deskclock")
+                (samsungClock ?: Intent(AlarmClock.ACTION_SHOW_ALARMS)).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+            }
+            WidgetClickAction.NOTHING -> null
+        }
+
+        return targetIntent?.let { intent ->
+            PendingIntent.getActivity(
+                context,
+                action.ordinal + 200,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
     }
 

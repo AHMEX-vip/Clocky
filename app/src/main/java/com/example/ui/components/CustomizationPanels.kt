@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.TextFields
@@ -93,6 +94,7 @@ import com.example.model.ClockTextureType
 import com.example.model.EditorTab
 import com.example.model.FontSourceType
 import com.example.model.TextureTarget
+import com.example.model.WidgetClickAction
 import com.example.ui.ClockStudioUiState
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -694,6 +696,8 @@ private fun StyleAndColorTabContent(
     val colorSwatches = remember {
         listOf(
             0xFFFFFFFFL,
+            0xFF000000L,
+            0xFF0F172AL,
             0xFFD6E7FFL,
             0xFF7BB8FFL,
             0xFF38BDF8L,
@@ -735,20 +739,20 @@ private fun StyleAndColorTabContent(
                     color = cardBg,
                     border = border,
                     modifier = Modifier
-                        .width(108.dp)
+                        .width(124.dp)
                         .clip(MaterialTheme.shapes.medium)
                         .clickable { onUpdateConfig { it.copy(textureType = texture) } }
                         .testTag("texture_${texture.name.lowercase()}")
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TexturePreviewSwatch(texture = texture)
                         Text(
                             text = texture.label,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                             color = if (isGlassUi) Color.White else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -834,6 +838,30 @@ private fun StyleAndColorTabContent(
         subtitle = "Fine-tune translucency, prism refraction, specular rim, frost, and shadow",
         isGlassUi = isGlassUi
     ) {
+        AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS || config.textureType == ClockTextureType.LIQUID_BEVEL) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_glass_darkness),
+                valueText = "${(config.glassDarkness * 100).roundToInt()}%",
+                value = config.glassDarkness,
+                range = 0f..1f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(glassDarkness = v) } },
+                testTag = "glass_darkness_slider"
+            )
+        }
+
+        AnimatedVisibility(visible = config.useGradient) {
+            LabeledSliderRow(
+                label = stringResource(R.string.label_sheen_angle),
+                valueText = "${config.sheenAngleDeg.roundToInt()}°",
+                value = config.sheenAngleDeg,
+                range = 0f..180f,
+                isGlassUi = isGlassUi,
+                onValueChange = { v -> onUpdateConfig { it.copy(sheenAngleDeg = v) } },
+                testTag = "sheen_angle_slider"
+            )
+        }
+
         AnimatedVisibility(visible = config.textureType == ClockTextureType.BLUR) {
             LabeledSliderRow(
                 label = stringResource(R.string.label_blur_intensity),
@@ -1341,6 +1369,77 @@ private fun LayoutTabContent(
             onCheckedChange = { v -> onUpdateConfig { it.copy(aodPixelShift = v) } },
             testTag = "switch_aod_shift"
         )
+    }
+
+    OneUiSectionCard(
+        title = stringResource(R.string.label_widget_click_action),
+        subtitle = "Choose what happens when you tap the home or lockscreen widget",
+        isGlassUi = isGlassUi
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WidgetClickAction.entries.forEach { action ->
+                val selected = config.widgetClickAction == action
+                val cardBg = when {
+                    isGlassUi && selected -> Color.White.copy(alpha = 0.24f)
+                    isGlassUi -> Color.White.copy(alpha = 0.08f)
+                    selected -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                }
+                val border = when {
+                    isGlassUi && selected -> BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f))
+                    isGlassUi -> BorderStroke(0.9.dp, Color.White.copy(alpha = 0.22f))
+                    selected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                }
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = cardBg,
+                    border = border,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable { onUpdateConfig { it.copy(widgetClickAction = action) } }
+                        .testTag("widget_click_${action.name.lowercase()}")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.TouchApp,
+                            contentDescription = null,
+                            tint = if (isGlassUi) Color.White else if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = action.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (isGlassUi) Color.White else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = action.subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isGlassUi) Color.White.copy(alpha = 0.70f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = if (isGlassUi) Color(0xFF7BB8FF) else MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

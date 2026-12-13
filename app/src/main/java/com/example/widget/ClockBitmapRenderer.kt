@@ -233,7 +233,16 @@ object ClockBitmapRenderer {
         val texture = if (applyTexture) config.textureType else ClockTextureType.SOLID
         val alpha = config.translucency.coerceIn(0.2f, 1f)
         val rim = config.specularRim.coerceIn(0f, 1f)
+        val prism = config.chromaticDispersion.coerceIn(0f, 1f)
+        val darkness = config.glassDarkness.coerceIn(0f, 1f)
         val blurPx = config.blurRadiusDp.coerceIn(2f, 28f)
+        val shadedPrimary = shadeIntColor(primary, darkness)
+        val shadedSecondary = if (config.useGradient) shadeIntColor(secondary, darkness) else shadedPrimary
+        val angleRad = config.sheenAngleDeg * (PI / 180.0)
+        val gx1 = cx - (cos(angleRad) * radius).toFloat()
+        val gy1 = cy - (sin(angleRad) * radius).toFloat()
+        val gx2 = cx + (cos(angleRad) * radius).toFloat()
+        val gy2 = cy + (sin(angleRad) * radius).toFloat()
 
         val dialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -250,24 +259,35 @@ object ClockBitmapRenderer {
             }
             ClockTextureType.GLASS -> {
                 dialPaint.shader = LinearGradient(
-                    cx - radius, cy - radius, cx + radius, cy + radius,
+                    gx1, gy1, gx2, gy2,
                     intArrayOf(
-                        adjustAlpha(Color.WHITE, 0.18f * alpha),
-                        adjustAlpha(Color.TRANSPARENT, 0f),
-                        adjustAlpha(secondary, 0.18f * alpha)
+                        adjustAlpha(shadedPrimary, (0.20f + darkness * 0.45f) * alpha),
+                        adjustAlpha(shadeIntColor(0xFF101622.toInt(), darkness), (0.06f + darkness * 0.56f) * alpha),
+                        adjustAlpha(shadedSecondary, (0.18f + darkness * 0.36f) * alpha)
                     ),
                     floatArrayOf(0f, 0.5f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 canvas.drawCircle(cx, cy, radius, dialPaint)
-                bezelPaint.shader = LinearGradient(
-                    cx - radius, cy - radius, cx + radius, cy + radius,
+                val midBezelAlpha = if (config.useGradient) (0.22f + prism * 0.32f) * rim else 0.72f * rim
+                val bezelColors = if (prism > 0.03f) {
                     intArrayOf(
-                        adjustAlpha(Color.WHITE, 0.92f * rim),
-                        adjustAlpha(0xFF5CE1FF.toInt(), 0.45f * rim),
-                        adjustAlpha(0xFFC084FC.toInt(), 0.38f * rim),
-                        adjustAlpha(secondary, 0.75f * rim)
-                    ),
+                        adjustAlpha(shadedPrimary, 0.92f * rim),
+                        adjustAlpha(shadeIntColor(0xFF5CE1FF.toInt(), darkness * 0.85f), prism * 0.65f * rim),
+                        adjustAlpha(shadeIntColor(0xFFC084FC.toInt(), darkness * 0.85f), prism * 0.55f * rim),
+                        adjustAlpha(shadedSecondary, 0.78f * rim)
+                    )
+                } else {
+                    intArrayOf(
+                        adjustAlpha(shadedPrimary, 0.92f * rim),
+                        adjustAlpha(shadedPrimary, midBezelAlpha),
+                        adjustAlpha(shadedSecondary, midBezelAlpha),
+                        adjustAlpha(shadedSecondary, 0.78f * rim)
+                    )
+                }
+                bezelPaint.shader = LinearGradient(
+                    gx1, gy1, gx2, gy2,
+                    bezelColors,
                     floatArrayOf(0f, 0.4f, 0.72f, 1f),
                     Shader.TileMode.CLAMP
                 )
@@ -277,20 +297,21 @@ object ClockBitmapRenderer {
                 dialPaint.shader = RadialGradient(
                     cx, cy, radius,
                     intArrayOf(
-                        adjustAlpha(0xFF0A0F18.toInt(), 0.55f * alpha),
-                        adjustAlpha(0xFF1E293B.toInt(), 0.65f * alpha),
-                        adjustAlpha(primary, 0.22f * alpha)
+                        adjustAlpha(0xFF06090F.toInt(), (0.45f + darkness * 0.45f) * alpha),
+                        adjustAlpha(shadeIntColor(0xFF1E293B.toInt(), darkness), (0.60f + darkness * 0.32f) * alpha),
+                        adjustAlpha(shadedPrimary, 0.22f * alpha)
                     ),
                     floatArrayOf(0f, 0.72f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 canvas.drawCircle(cx, cy, radius, dialPaint)
+                val bevelMidAlpha = if (config.useGradient) 0.18f * rim else 0.72f * rim
                 bezelPaint.shader = LinearGradient(
-                    cx - radius, cy - radius, cx + radius, cy + radius,
+                    gx1, gy1, gx2, gy2,
                     intArrayOf(
-                        adjustAlpha(Color.WHITE, 0.95f * rim),
-                        adjustAlpha(Color.WHITE, 0.18f * rim),
-                        adjustAlpha(Color.WHITE, 0.82f * rim)
+                        adjustAlpha(shadedPrimary, 0.95f * rim),
+                        adjustAlpha(shadedPrimary, bevelMidAlpha),
+                        adjustAlpha(shadedSecondary, 0.82f * rim)
                     ),
                     floatArrayOf(0f, 0.5f, 1f),
                     Shader.TileMode.CLAMP
@@ -396,6 +417,14 @@ object ClockBitmapRenderer {
         val blurPx = config.blurRadiusDp.coerceIn(2f, 28f) * 1.15f
         val prism = config.chromaticDispersion.coerceIn(0f, 1f)
         val rim = config.specularRim.coerceIn(0f, 1f)
+        val darkness = config.glassDarkness.coerceIn(0f, 1f)
+        val shadedPrimary = shadeIntColor(primary, darkness)
+        val shadedSecondary = if (config.useGradient) shadeIntColor(secondary, darkness) else shadedPrimary
+        val angleRad = config.sheenAngleDeg * (PI / 180.0)
+        val gx1 = rect.centerX() - (cos(angleRad) * rect.width() * 0.5f).toFloat()
+        val gy1 = rect.centerY() - (sin(angleRad) * rect.height() * 0.5f).toFloat()
+        val gx2 = rect.centerX() + (cos(angleRad) * rect.width() * 0.5f).toFloat()
+        val gy2 = rect.centerY() + (sin(angleRad) * rect.height() * 0.5f).toFloat()
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
         when (config.textureType) {
@@ -404,13 +433,18 @@ object ClockBitmapRenderer {
                 canvas.drawRoundRect(rect, corner, corner, fillPaint)
             }
             ClockTextureType.GLASS -> {
+                val midColor = if (prism > 0.03f) {
+                    adjustAlpha(shadeIntColor(0xFF5CE1FF.toInt(), darkness * 0.85f), 0.14f * prism * alpha)
+                } else {
+                    adjustAlpha(shadeIntColor(0xFF101622.toInt(), darkness * 0.6f), (0.06f + darkness * 0.58f) * alpha)
+                }
                 fillPaint.shader = LinearGradient(
-                    rect.left, rect.top, rect.right, rect.bottom,
+                    gx1, gy1, gx2, gy2,
                     intArrayOf(
-                        adjustAlpha(Color.WHITE, 0.24f * alpha),
-                        adjustAlpha(Color.WHITE, 0.04f * alpha),
-                        adjustAlpha(0xFF5CE1FF.toInt(), 0.10f * prism * alpha),
-                        adjustAlpha(secondary, 0.20f * alpha)
+                        adjustAlpha(shadedPrimary, (0.20f + darkness * 0.42f) * alpha),
+                        adjustAlpha(shadeIntColor(0xFF101622.toInt(), darkness * 0.6f), (0.06f + darkness * 0.58f) * alpha),
+                        midColor,
+                        adjustAlpha(shadedSecondary, (0.18f + darkness * 0.36f) * alpha)
                     ),
                     floatArrayOf(0f, 0.42f, 0.72f, 1f),
                     Shader.TileMode.CLAMP
@@ -421,9 +455,9 @@ object ClockBitmapRenderer {
                 fillPaint.shader = RadialGradient(
                     rect.centerX(), rect.centerY(), rect.width() * 0.7f,
                     intArrayOf(
-                        adjustAlpha(0xFF0A0F18.toInt(), 0.42f * alpha),
-                        adjustAlpha(0xFF1A2538.toInt(), 0.58f * alpha),
-                        adjustAlpha(primary, 0.18f * alpha)
+                        adjustAlpha(0xFF06090F.toInt(), (0.42f + darkness * 0.46f) * alpha),
+                        adjustAlpha(shadeIntColor(0xFF1A2538.toInt(), darkness), (0.58f + darkness * 0.34f) * alpha),
+                        adjustAlpha(shadedPrimary, 0.22f * alpha)
                     ),
                     floatArrayOf(0f, 0.65f, 1f),
                     Shader.TileMode.CLAMP
@@ -435,9 +469,9 @@ object ClockBitmapRenderer {
                     style = Paint.Style.STROKE
                     strokeWidth = 18f + rim * 12f
                     shader = LinearGradient(
-                        rect.left, rect.top, rect.right, rect.bottom,
-                        adjustAlpha(Color.WHITE, 0.22f * rim),
-                        adjustAlpha(secondary, 0.20f * rim),
+                        gx1, gy1, gx2, gy2,
+                        adjustAlpha(shadedPrimary, 0.24f * rim),
+                        adjustAlpha(shadedSecondary, 0.22f * rim),
                         Shader.TileMode.CLAMP
                     )
                     maskFilter = BlurMaskFilter(10f, BlurMaskFilter.Blur.NORMAL)
@@ -448,9 +482,9 @@ object ClockBitmapRenderer {
                 val frostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.FILL
                     shader = LinearGradient(
-                        rect.left, rect.top, rect.right, rect.bottom,
+                        gx1, gy1, gx2, gy2,
                         adjustAlpha(primary, 0.26f * alpha),
-                        adjustAlpha(secondary, 0.28f * alpha),
+                        adjustAlpha(if (config.useGradient) secondary else primary, 0.28f * alpha),
                         Shader.TileMode.CLAMP
                     )
                     maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
@@ -484,15 +518,21 @@ object ClockBitmapRenderer {
             }
         }
 
+        val borderMidColor = if (config.textureType == ClockTextureType.GLASS && prism > 0.03f) {
+            adjustAlpha(shadeIntColor(0xFF7CE7FF.toInt(), darkness * 0.85f), prism * 0.58f * rim)
+        } else {
+            val midAlpha = if (config.useGradient) 0.20f * rim else 0.76f * rim
+            adjustAlpha(shadedPrimary, midAlpha)
+        }
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 2.2f + rim * 1.6f
             shader = LinearGradient(
-                rect.left, rect.top, rect.right, rect.bottom,
+                gx1, gy1, gx2, gy2,
                 intArrayOf(
-                    adjustAlpha(Color.WHITE, 0.92f * rim),
-                    adjustAlpha(0xFF7CE7FF.toInt(), (0.18f + prism * 0.42f) * rim),
-                    adjustAlpha(secondary, 0.72f * rim)
+                    adjustAlpha(shadedPrimary, 0.94f * rim),
+                    borderMidColor,
+                    adjustAlpha(shadedSecondary, 0.78f * rim)
                 ),
                 floatArrayOf(0f, 0.45f, 1f),
                 Shader.TileMode.CLAMP
@@ -546,14 +586,27 @@ object ClockBitmapRenderer {
         val blurPx = config.blurRadiusDp.coerceIn(2f, 28f) * 0.85f
         val prism = config.chromaticDispersion.coerceIn(0f, 1f)
         val rim = config.specularRim.coerceIn(0f, 1f)
+        val darkness = config.glassDarkness.coerceIn(0f, 1f)
+        val shadedPrimary = shadeIntColor(primary, darkness)
+        val shadedSecondary = if (config.useGradient) shadeIntColor(secondary, darkness) else shadedPrimary
+
+        val topY = baselineY + fm.ascent
+        val botY = baselineY + fm.descent
+        val midY = (topY + botY) / 2f
+        val halfW = (canvas.width * 0.44f).coerceAtLeast(32f)
+        val halfH = ((botY - topY) * 0.54f).coerceAtLeast(24f)
+        val angleRad = config.sheenAngleDeg * (PI / 180.0)
+        val gx1 = centerX - (cos(angleRad) * halfW).toFloat()
+        val gy1 = midY - (sin(angleRad) * halfH).toFloat()
+        val gx2 = centerX + (cos(angleRad) * halfW).toFloat()
+        val gy2 = midY + (sin(angleRad) * halfH).toFloat()
 
         when (texture) {
             ClockTextureType.SOLID -> {
                 paint.style = Paint.Style.FILL
                 if (config.useGradient) {
                     paint.shader = LinearGradient(
-                        0f, baselineY + fm.ascent,
-                        canvas.width.toFloat(), baselineY + fm.descent,
+                        gx1, gy1, gx2, gy2,
                         adjustAlpha(primary, alpha),
                         adjustAlpha(secondary, alpha),
                         Shader.TileMode.CLAMP
@@ -565,16 +618,19 @@ object ClockBitmapRenderer {
             }
 
             ClockTextureType.GLASS -> {
+                val topAlpha = (alpha * (0.34f + darkness * 0.50f)).coerceIn(0.10f, 0.92f)
+                val midAlpha = (alpha * (0.08f + darkness * 0.62f)).coerceIn(0.03f, 0.88f)
+                val botAlpha = (alpha * (0.28f + darkness * 0.52f)).coerceIn(0.08f, 0.90f)
+                val coreMid = shadeIntColor(primary, (darkness + 0.45f).coerceIn(0f, 1f))
                 paint.style = Paint.Style.FILL
                 paint.shader = LinearGradient(
-                    centerX - 30f, baselineY + fm.ascent,
-                    centerX + 46f, baselineY + fm.descent,
+                    gx1, gy1, gx2, gy2,
                     intArrayOf(
-                        adjustAlpha(Color.WHITE, 0.42f * alpha),
-                        adjustAlpha(primary, 0.10f * alpha),
-                        adjustAlpha(secondary, 0.28f * alpha)
+                        adjustAlpha(shadedPrimary, topAlpha),
+                        adjustAlpha(coreMid, midAlpha),
+                        adjustAlpha(shadedSecondary, botAlpha)
                     ),
-                    floatArrayOf(0f, 0.46f, 1f),
+                    floatArrayOf(0f, 0.48f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 if (config.shadowDepth > 0.05f) {
@@ -587,19 +643,20 @@ object ClockBitmapRenderer {
                 }
                 canvas.drawText(text, centerX, baselineY, paint)
 
-                if (prism > 0.05f || rim > 0.05f) {
+                if (prism > 0.03f && rim > 0.05f) {
+                    val prismCyan = shadeIntColor(0xFF5CE1FF.toInt(), darkness * 0.85f)
+                    val prismViolet = shadeIntColor(0xFFC084FC.toInt(), darkness * 0.85f)
                     val caustic = Paint(paint).apply {
                         style = Paint.Style.STROKE
                         strokeWidth = 2.0f + rim * 1.5f
                         clearShadowLayer()
                         shader = LinearGradient(
-                            0f, baselineY + fm.ascent,
-                            canvas.width.toFloat(), baselineY + fm.descent,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
                                 adjustAlpha(Color.TRANSPARENT, 0f),
-                                adjustAlpha(0xFF5CE1FF.toInt(), (0.32f + prism * 0.55f) * rim),
-                                adjustAlpha(secondary, 0.65f * rim),
-                                adjustAlpha(0xFFC084FC.toInt(), (0.20f + prism * 0.48f) * rim)
+                                adjustAlpha(prismCyan, prism * 0.82f * rim),
+                                adjustAlpha(shadedSecondary, 0.65f * rim),
+                                adjustAlpha(prismViolet, prism * 0.72f * rim)
                             ),
                             floatArrayOf(0f, 0.45f, 0.78f, 1f),
                             Shader.TileMode.CLAMP
@@ -610,17 +667,17 @@ object ClockBitmapRenderer {
                 }
 
                 if (rim > 0.03f) {
+                    val sliceMidAlpha = if (config.useGradient) 0.18f * rim else 0.75f * rim
                     val specular = Paint(paint).apply {
                         style = Paint.Style.STROKE
                         strokeWidth = 2.2f + rim * 2.0f
                         clearShadowLayer()
                         shader = LinearGradient(
-                            0f, baselineY + fm.ascent,
-                            canvas.width.toFloat(), baselineY + fm.descent,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
-                                adjustAlpha(Color.WHITE, 0.96f * rim),
-                                adjustAlpha(Color.WHITE, 0.16f * rim),
-                                adjustAlpha(secondary, 0.50f * rim)
+                                adjustAlpha(shadedPrimary, 0.95f * rim),
+                                adjustAlpha(shadedPrimary, sliceMidAlpha),
+                                adjustAlpha(shadedSecondary, 0.78f * rim)
                             ),
                             floatArrayOf(0f, 0.48f, 1f),
                             Shader.TileMode.CLAMP
@@ -631,15 +688,22 @@ object ClockBitmapRenderer {
             }
 
             ClockTextureType.LIQUID_BEVEL -> {
+                val centerDark = adjustAlpha(0xFF06090F.toInt(), (0.36f + darkness * 0.56f) * alpha)
+                val edgeTintA = adjustAlpha(
+                    shadeIntColor(primary, (0.35f + darkness * 0.60f).coerceIn(0f, 1f)),
+                    (0.42f + darkness * 0.45f) * alpha
+                )
+                val edgeTintB = if (config.useGradient) {
+                    adjustAlpha(
+                        shadeIntColor(secondary, (0.25f + darkness * 0.65f).coerceIn(0f, 1f)),
+                        (0.34f + darkness * 0.48f) * alpha
+                    )
+                } else edgeTintA
+
                 paint.style = Paint.Style.FILL
                 paint.shader = LinearGradient(
-                    0f, baselineY + fm.ascent,
-                    canvas.width.toFloat(), baselineY + fm.descent,
-                    intArrayOf(
-                        adjustAlpha(0xFF1A2538.toInt(), 0.48f * alpha),
-                        adjustAlpha(0xFF0A0F18.toInt(), 0.30f * alpha),
-                        adjustAlpha(secondary, 0.24f * alpha)
-                    ),
+                    gx1, gy1, gx2, gy2,
+                    intArrayOf(edgeTintA, centerDark, edgeTintB),
                     floatArrayOf(0f, 0.5f, 1f),
                     Shader.TileMode.CLAMP
                 )
@@ -650,12 +714,11 @@ object ClockBitmapRenderer {
                         style = Paint.Style.STROKE
                         strokeWidth = 4.2f + rim * 3.2f
                         shader = LinearGradient(
-                            0f, baselineY + fm.ascent,
-                            canvas.width.toFloat(), baselineY + fm.descent,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
-                                adjustAlpha(Color.WHITE, 0.26f * rim),
+                                adjustAlpha(shadedPrimary, 0.28f * rim),
                                 adjustAlpha(Color.TRANSPARENT, 0f),
-                                adjustAlpha(primary, 0.24f * rim)
+                                adjustAlpha(shadedSecondary, 0.24f * rim)
                             ),
                             floatArrayOf(0f, 0.5f, 1f),
                             Shader.TileMode.CLAMP
@@ -663,17 +726,17 @@ object ClockBitmapRenderer {
                     }
                     canvas.drawText(text, centerX, baselineY, bevel)
 
+                    val midAlpha = if (config.useGradient) 0.18f * rim else 0.72f * rim
                     val edge = Paint(paint).apply {
                         style = Paint.Style.STROKE
                         strokeWidth = 1.8f + rim * 1.4f
                         shader = LinearGradient(
-                            0f, baselineY + fm.ascent,
-                            canvas.width.toFloat(), baselineY + fm.descent,
+                            gx1, gy1, gx2, gy2,
                             intArrayOf(
-                                adjustAlpha(Color.WHITE, 0.98f * rim),
-                                adjustAlpha(Color.WHITE, 0.16f * rim),
-                                adjustAlpha(secondary, 0.30f * rim),
-                                adjustAlpha(Color.WHITE, 0.88f * rim)
+                                adjustAlpha(shadedPrimary, 0.96f * rim),
+                                adjustAlpha(shadedPrimary, midAlpha),
+                                adjustAlpha(shadedSecondary, 0.42f * rim),
+                                adjustAlpha(shadedPrimary, 0.88f * rim)
                             ),
                             floatArrayOf(0f, 0.42f, 0.72f, 1f),
                             Shader.TileMode.CLAMP
@@ -687,10 +750,9 @@ object ClockBitmapRenderer {
                 val frostPaint = Paint(paint).apply {
                     style = Paint.Style.FILL
                     shader = LinearGradient(
-                        0f, baselineY + fm.ascent,
-                        canvas.width.toFloat(), baselineY + fm.descent,
+                        gx1, gy1, gx2, gy2,
                         adjustAlpha(primary, 0.72f * alpha),
-                        adjustAlpha(secondary, 0.65f * alpha),
+                        adjustAlpha(if (config.useGradient) secondary else primary, 0.65f * alpha),
                         Shader.TileMode.CLAMP
                     )
                     maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
@@ -710,10 +772,9 @@ object ClockBitmapRenderer {
             ClockTextureType.MICA -> {
                 paint.style = Paint.Style.FILL
                 paint.shader = LinearGradient(
-                    0f, baselineY + fm.ascent,
-                    canvas.width.toFloat(), baselineY + fm.descent,
+                    gx1, gy1, gx2, gy2,
                     adjustAlpha(primary, alpha * 0.8f),
-                    adjustAlpha(secondary, alpha * 0.58f),
+                    adjustAlpha(if (config.useGradient) secondary else primary, alpha * 0.58f),
                     Shader.TileMode.CLAMP
                 )
                 canvas.drawText(text, centerX, baselineY, paint)
@@ -745,5 +806,13 @@ object ClockBitmapRenderer {
     private fun adjustAlpha(color: Int, factor: Float): Int {
         val a = (Color.alpha(color) * factor.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
         return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    private fun shadeIntColor(color: Int, darkness: Float): Int {
+        val d = darkness.coerceIn(0f, 1f) * 0.90f
+        val r = (Color.red(color) * (1f - d) + 6f * d).toInt().coerceIn(0, 255)
+        val g = (Color.green(color) * (1f - d) + 9f * d).toInt().coerceIn(0, 255)
+        val b = (Color.blue(color) * (1f - d) + 15f * d).toInt().coerceIn(0, 255)
+        return Color.argb(Color.alpha(color), r, g, b)
     }
 }
