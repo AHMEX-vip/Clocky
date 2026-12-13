@@ -838,6 +838,14 @@ private fun StyleAndColorTabContent(
         subtitle = "Fine-tune translucency, prism refraction, specular rim, frost, and shadow",
         isGlassUi = isGlassUi
     ) {
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_sheen_enabled),
+            checked = config.sheenEnabled,
+            isGlassUi = isGlassUi,
+            onCheckedChange = { checked -> onUpdateConfig { it.copy(sheenEnabled = checked) } },
+            testTag = "switch_sheen_enabled"
+        )
+
         AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS || config.textureType == ClockTextureType.LIQUID_BEVEL) {
             LabeledSliderRow(
                 label = stringResource(R.string.label_glass_darkness),
@@ -850,7 +858,7 @@ private fun StyleAndColorTabContent(
             )
         }
 
-        AnimatedVisibility(visible = config.useGradient) {
+        AnimatedVisibility(visible = config.sheenEnabled) {
             LabeledSliderRow(
                 label = stringResource(R.string.label_sheen_angle),
                 valueText = "${config.sheenAngleDeg.roundToInt()}°",

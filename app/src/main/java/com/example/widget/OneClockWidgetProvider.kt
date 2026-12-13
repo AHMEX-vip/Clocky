@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.provider.AlarmClock
 import android.widget.RemoteViews
@@ -76,10 +77,25 @@ class OneClockWidgetProvider : AppWidgetProvider() {
 
                 val clickPending = createWidgetClickPendingIntent(context, config.widgetClickAction)
 
+                val isPortrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+
                 for (widgetId in appWidgetIds) {
                     val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                    val wDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280).coerceAtLeast(180)
-                    val hDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160).coerceAtLeast(100)
+                    val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                    val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+                    val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+                    val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+
+                    val wDp = if (isPortrait) {
+                        (if (minW > 0) minW else maxW).takeIf { it > 0 } ?: 280
+                    } else {
+                        (if (maxW > 0) maxW else minW).takeIf { it > 0 } ?: 280
+                    }.coerceAtLeast(120)
+                    val hDp = if (isPortrait) {
+                        (if (maxH > 0) maxH else minH).takeIf { it > 0 } ?: 180
+                    } else {
+                        (if (minH > 0) minH else maxH).takeIf { it > 0 } ?: 180
+                    }.coerceAtLeast(80)
 
                     val bitmap = ClockBitmapRenderer.renderClockBitmap(
                         context = context.applicationContext,

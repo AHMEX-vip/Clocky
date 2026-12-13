@@ -31,13 +31,14 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `preferences persist glass darkness sheen angle and widget click action`() = runBlocking {
+  fun `preferences persist glass darkness sheen toggle and widget click action`() = runBlocking {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val repo = ClockPreferencesRepository(context)
     val expected = ClockConfig(
       textureType = ClockTextureType.GLASS,
       textureTarget = TextureTarget.BOTH,
       glassDarkness = 0.78f,
+      sheenEnabled = false,
       sheenAngleDeg = 125f,
       chromaticDispersion = 0f,
       useGradient = false,
@@ -48,6 +49,7 @@ class ExampleRobolectricTest {
     val loaded = repo.activeConfigFlow.first()
 
     assertEquals(0.78f, loaded.glassDarkness, 0.001f)
+    assertEquals(false, loaded.sheenEnabled)
     assertEquals(125f, loaded.sheenAngleDeg, 0.001f)
     assertEquals(0f, loaded.chromaticDispersion, 0.001f)
     assertEquals(false, loaded.useGradient)
@@ -55,28 +57,29 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `bitmap renderer creates valid bitmaps for dark glass and hands styles`() {
+  fun `bitmap renderer preserves portrait lockstar aspect ratio and supports sheen disabled`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val fontManager = FontManager(context)
     val font = fontManager.getBundledFonts().firstOrNull()
 
-    val glassBmp = ClockBitmapRenderer.renderClockBitmap(
+    val portraitBmp = ClockBitmapRenderer.renderClockBitmap(
       context = context,
       config = ClockConfig(
         textureType = ClockTextureType.GLASS,
-        textureTarget = TextureTarget.BOTH,
+        textureTarget = TextureTarget.DIGITS,
         glassDarkness = 0.85f,
+        sheenEnabled = false,
         chromaticDispersion = 0f,
         sheenAngleDeg = 90f,
         useGradient = false,
-        layoutStyle = ClockLayoutStyle.STACKED
+        layoutStyle = ClockLayoutStyle.INLINE
       ),
       activeFont = font,
       fontManager = fontManager,
-      widthDp = 280,
-      heightDp = 180
+      widthDp = 300,
+      heightDp = 420
     )
-    assertTrue(glassBmp.width >= 320 && glassBmp.height >= 200)
+    assertTrue(portraitBmp.height > portraitBmp.width)
 
     val handsBmp = ClockBitmapRenderer.renderClockBitmap(
       context = context,
@@ -84,6 +87,7 @@ class ExampleRobolectricTest {
         textureType = ClockTextureType.LIQUID_BEVEL,
         textureTarget = TextureTarget.BOTH,
         glassDarkness = 0.65f,
+        sheenEnabled = false,
         layoutStyle = ClockLayoutStyle.HANDS
       ),
       activeFont = font,
@@ -91,6 +95,6 @@ class ExampleRobolectricTest {
       widthDp = 260,
       heightDp = 200
     )
-    assertTrue(handsBmp.width >= 320 && handsBmp.height >= 200)
+    assertTrue(handsBmp.width >= 240 && handsBmp.height >= 160)
   }
 }

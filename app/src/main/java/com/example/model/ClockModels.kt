@@ -62,6 +62,7 @@ data class ClockConfig(
     val translucency: Float = 0.85f,
     val glassDarkness: Float = 0.15f,
     val specularRim: Float = 0.85f,
+    val sheenEnabled: Boolean = true,
     val sheenAngleDeg: Float = 38f,
     val chromaticDispersion: Float = 0.35f,
     val mineralGrain: Float = 0.35f,

@@ -149,6 +149,7 @@ class ClockPreferencesRepository(private val context: Context) {
         put("translucency", c.translucency.toDouble())
         put("glassDarkness", c.glassDarkness.toDouble())
         put("specularRim", c.specularRim.toDouble())
+        put("sheenEnabled", c.sheenEnabled)
         put("sheenAngleDeg", c.sheenAngleDeg.toDouble())
         put("chromaticDispersion", c.chromaticDispersion.toDouble())
         put("mineralGrain", c.mineralGrain.toDouble())
@@ -187,6 +188,7 @@ class ClockPreferencesRepository(private val context: Context) {
             translucency = o.optDouble("translucency", def.translucency.toDouble()).toFloat(),
             glassDarkness = o.optDouble("glassDarkness", def.glassDarkness.toDouble()).toFloat(),
             specularRim = o.optDouble("specularRim", def.specularRim.toDouble()).toFloat(),
+            sheenEnabled = o.optBoolean("sheenEnabled", def.sheenEnabled),
             sheenAngleDeg = o.optDouble("sheenAngleDeg", def.sheenAngleDeg.toDouble()).toFloat(),
             chromaticDispersion = o.optDouble("chromaticDispersion", def.chromaticDispersion.toDouble()).toFloat(),
             mineralGrain = o.optDouble("mineralGrain", def.mineralGrain.toDouble()).toFloat(),

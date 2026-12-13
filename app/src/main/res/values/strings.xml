@@ -23,6 +23,7 @@
     <string name="label_texture_target">Apply Texture To</string>
     <string name="label_blur_intensity">Frost Blur Density</string>
     <string name="label_glass_darkness">Glass Darkness</string>
+    <string name="label_sheen_enabled">Enable Sheen</string>
     <string name="label_sheen_angle">Sheen Angle</string>
     <string name="label_chromatic_prism">Prism Refraction</string>
     <string name="label_translucency">Translucency</string>
@@ -32,7 +33,7 @@
     <string name="label_corner_radius">Card Corner Radius</string>
     <string name="label_digit_color">Clock Color</string>
     <string name="label_secondary_color">Edge / Gradient Color</string>
-    <string name="label_use_gradient">Dual-Tone Sheen</string>
+    <string name="label_use_gradient">Two-Tone Color Gradient</string>
     <string name="label_backdrop_scene">Preview Backdrop</string>
     <string name="label_clock_layout">One UI Layout</string>
     <string name="label_widget_click_action">On Widget Tap</string>
