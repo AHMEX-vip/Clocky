@@ -74,7 +74,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -174,6 +176,57 @@ fun ClockSimulatorStage(
             .semantics { contentDescription = stageDesc }
             .testTag("clock_simulator_stage")
     ) {
+        if (config.sheenEnabled && (abs(config.sheenOffsetX) > 0.04f || abs(config.sheenOffsetY) > 0.04f || config.sheenSpread > 1.05f)) {
+            val sheenTintPrimary = Color(ClockColorEngine.resolvePrimaryTint(config, adaptivePrimaryInt))
+            val sheenTintSecondary = Color(ClockColorEngine.resolveSecondaryTint(config, adaptiveSecondaryInt))
+            val rimStrength = config.specularRim.coerceIn(0.15f, 1f)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val clockSpanW = min(size.width, 440.dp.toPx()) * 0.62f
+                val clockSpanH = size.height * 0.56f
+                val rawOx = cx + config.sheenOffsetX.coerceIn(-2f, 2f) * clockSpanW * 0.5f
+                val rawOy = cy + config.sheenOffsetY.coerceIn(-2f, 2f) * clockSpanH * 0.5f
+                val ox = rawOx.coerceIn(-size.width * 0.08f, size.width * 1.08f)
+                val oy = rawOy.coerceIn(-size.height * 0.08f, size.height * 1.08f)
+                val spread = config.sheenSpread.coerceIn(0.35f, 2.5f)
+                val bloomR = (max(size.width, size.height) * 0.56f * spread).coerceAtLeast(80f)
+                val coreAlpha = (0.34f * rimStrength * config.translucency.coerceIn(0.25f, 1f)).coerceIn(0.06f, 0.45f)
+
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0.0f to Color.White.copy(alpha = coreAlpha),
+                        0.28f to sheenTintPrimary.copy(alpha = coreAlpha * 0.62f),
+                        0.62f to sheenTintSecondary.copy(alpha = coreAlpha * 0.24f),
+                        1.0f to Color.Transparent,
+                        center = Offset(ox, oy),
+                        radius = bloomR
+                    ),
+                    radius = bloomR,
+                    center = Offset(ox, oy)
+                )
+
+                val isOutside = abs(config.sheenOffsetX) > 0.92f || abs(config.sheenOffsetY) > 0.92f
+                if (isOutside) {
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = coreAlpha * 0.55f),
+                                sheenTintPrimary.copy(alpha = coreAlpha * 0.18f),
+                                Color.Transparent
+                            ),
+                            start = Offset(ox, oy),
+                            end = Offset(cx, cy)
+                        ),
+                        start = Offset(ox, oy),
+                        end = Offset(cx, cy),
+                        strokeWidth = (28f * spread).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+
         // Force-RTL protection: clock digits, hands dial, and seconds placement remain strictly LTR
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             BoxWithConstraints(
@@ -511,6 +564,7 @@ private fun AnalogHandsClock(
         config.primaryColorHex,
         config.secondaryColorHex,
         config.colorStrength,
+        config.colorContrast,
         config.invertColorFlow,
         config.useGradient,
         adaptivePrimaryInt,
@@ -609,9 +663,26 @@ private fun DrawScope.drawAnalogClockPrimitives(
     val radius = min(size.width, size.height) * 0.46f
     val shadedPrimary = shadeComposeColor(colorStops.first(), darkness)
     val shadedSecondary = shadeComposeColor(colorStops.last(), darkness)
-    val sheenRad = sheenAngleDeg * (PI / 180.0)
-    val gStart = Offset(cx - (cos(sheenRad) * radius).toFloat(), cy - (sin(sheenRad) * radius).toFloat())
-    val gEnd = Offset(cx + (cos(sheenRad) * radius).toFloat(), cy + (sin(sheenRad) * radius).toFloat())
+    val sheenGeom = ClockColorEngine.computeSheenGeometry(cx, cy, radius * 2f, radius * 2f, config)
+    val gStart = Offset(sheenGeom.startX, sheenGeom.startY)
+    val gEnd = Offset(sheenGeom.endX, sheenGeom.endY)
+    val sheenCenter = Offset(sheenGeom.originX, sheenGeom.originY)
+
+    fun sheenBrush(stops: List<Pair<Float, Color>>): Brush {
+        return if (sheenGeom.isOutsideClock) {
+            Brush.radialGradient(
+                colorStops = stops.toTypedArray(),
+                center = sheenCenter,
+                radius = sheenGeom.radialRadius
+            )
+        } else {
+            Brush.linearGradient(
+                colorStops = stops.toTypedArray(),
+                start = gStart,
+                end = gEnd
+            )
+        }
+    }
 
     val dirRad = config.colorDirectionAngleDeg * (PI / 180.0)
     val cStart = Offset(cx - (cos(dirRad) * radius).toFloat(), cy - (sin(dirRad) * radius).toFloat())
@@ -620,7 +691,7 @@ private fun DrawScope.drawAnalogClockPrimitives(
     fun flowBrush(alphaScale: Float, shadeAmount: Float = 0f): Brush {
         val stops = colorStops.map { c ->
             val shaded = if (shadeAmount > 0.005f) shadeComposeColor(c, shadeAmount) else c
-            shaded.copy(alpha = alphaScale.coerceIn(0f, 1f))
+            shaded.copy(alpha = (shaded.alpha * alphaScale).coerceIn(0f, 1f))
         }
         return when (config.colorFlowShape) {
             ColorFlowShape.LINEAR -> Brush.linearGradient(colors = stops, start = cStart, end = cEnd)
@@ -663,36 +734,34 @@ private fun DrawScope.drawAnalogClockPrimitives(
             ClockTextureType.GLASS -> {
                 if (sheenEnabled) {
                     drawCircle(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                shadedPrimary.copy(alpha = (0.18f + darkness * 0.44f) * alpha),
-                                shadeComposeColor(Color(0xFF101622), (darkness * 0.6f + coreContrast * 0.4f).coerceIn(0f, 1f))
+                        brush = sheenBrush(
+                            listOf(
+                                0.0f to shadedPrimary.copy(alpha = (0.20f + darkness * 0.44f) * alpha),
+                                0.52f to shadeComposeColor(Color(0xFF101622), (darkness * 0.6f + coreContrast * 0.4f).coerceIn(0f, 1f))
                                     .copy(alpha = (0.06f + darkness * 0.56f) * alpha),
-                                shadedSecondary.copy(alpha = (0.18f + darkness * 0.36f) * alpha)
-                            ),
-                            start = gStart,
-                            end = gEnd
+                                1.0f to shadedSecondary.copy(alpha = (0.18f + darkness * 0.36f) * alpha)
+                            )
                         ),
                         radius = radius,
                         center = Offset(cx, cy)
                     )
                     val midAlpha = if (useGradient) 0.20f * rim else 0.72f * rim
                     val bezelBrush = if (prism > 0.03f) {
-                        Brush.linearGradient(
-                            0.0f to shadedPrimary.copy(alpha = 0.92f * rim),
-                            0.45f to shadeComposeColor(Color(0xFF5CE1FF), darkness * 0.85f).copy(alpha = prism * 0.68f * rim),
-                            0.75f to shadeComposeColor(Color(0xFFC084FC), darkness * 0.85f).copy(alpha = prism * 0.56f * rim),
-                            1.0f to shadedSecondary.copy(alpha = 0.78f * rim),
-                            start = gStart,
-                            end = gEnd
+                        sheenBrush(
+                            listOf(
+                                0.0f to shadedPrimary.copy(alpha = 0.92f * rim),
+                                0.45f to shadeComposeColor(Color(0xFF5CE1FF), darkness * 0.85f).copy(alpha = prism * 0.68f * rim),
+                                0.75f to shadeComposeColor(Color(0xFFC084FC), darkness * 0.85f).copy(alpha = prism * 0.56f * rim),
+                                1.0f to shadedSecondary.copy(alpha = 0.78f * rim)
+                            )
                         )
                     } else {
-                        Brush.linearGradient(
-                            0.0f to shadedPrimary.copy(alpha = 0.92f * rim),
-                            0.50f to shadedPrimary.copy(alpha = midAlpha),
-                            1.0f to shadedSecondary.copy(alpha = 0.78f * rim),
-                            start = gStart,
-                            end = gEnd
+                        sheenBrush(
+                            listOf(
+                                0.0f to shadedPrimary.copy(alpha = 0.92f * rim),
+                                0.50f to shadedPrimary.copy(alpha = midAlpha),
+                                1.0f to shadedSecondary.copy(alpha = 0.78f * rim)
+                            )
                         )
                     }
                     drawCircle(
@@ -730,21 +799,22 @@ private fun DrawScope.drawAnalogClockPrimitives(
                 )
                 if (sheenEnabled) {
                     drawCircle(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                shadedPrimary.copy(alpha = 0.24f * rim),
-                                Color.Transparent,
-                                shadedSecondary.copy(alpha = 0.22f * rim)
-                            ),
-                            start = gStart,
-                            end = gEnd
+                        brush = sheenBrush(
+                            listOf(
+                                0.0f to shadedPrimary.copy(alpha = 0.26f * rim),
+                                0.50f to Color.Transparent,
+                                1.0f to shadedSecondary.copy(alpha = 0.22f * rim)
+                            )
                         ),
                         radius = radius - 4.dp.toPx(),
                         center = Offset(cx, cy),
                         style = Stroke(width = (8f * bevelScale).dp.toPx())
                     )
                     if (flareStrength > 0.02f) {
-                        val tl = Offset(cx - radius * 0.68f, cy - radius * 0.68f)
+                        val tl = Offset(
+                            cx - radius * 0.68f + (sheenGeom.originX - cx) * 0.25f,
+                            cy - radius * 0.68f + (sheenGeom.originY - cy) * 0.25f
+                        )
                         drawCircle(
                             brush = Brush.radialGradient(
                                 listOf(shadedPrimary.copy(alpha = 0.78f * rim * flareStrength), Color.Transparent),
@@ -757,14 +827,12 @@ private fun DrawScope.drawAnalogClockPrimitives(
                     }
                     val bevelMid = if (useGradient) 0.16f * rim else 0.72f * rim
                     drawCircle(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                shadedPrimary.copy(alpha = 0.95f * rim),
-                                shadedPrimary.copy(alpha = bevelMid),
-                                shadedSecondary.copy(alpha = 0.80f * rim)
-                            ),
-                            start = gStart,
-                            end = gEnd
+                        brush = sheenBrush(
+                            listOf(
+                                0.0f to shadedPrimary.copy(alpha = 0.95f * rim),
+                                0.50f to shadedPrimary.copy(alpha = bevelMid),
+                                1.0f to shadedSecondary.copy(alpha = 0.80f * rim)
+                            )
                         ),
                         radius = radius,
                         center = Offset(cx, cy),
@@ -1113,10 +1181,14 @@ private fun ClockGlyphCanvasText(
                     config.colorFlowShape.ordinal.toLong() * 67L +
                     config.colorDirectionAngleDeg.roundToInt().toLong() * 71L +
                     (config.colorStrength * 100f).roundToInt().toLong() * 73L +
+                    (config.colorContrast * 100f).roundToInt().toLong() * 83L +
                     (if (config.invertColorFlow) 79L else 0L) +
                     (alphaFactor * 100f).roundToInt().toLong() * 13L +
                     (darkness * 100f).roundToInt().toLong() * 11L +
                     config.sheenAngleDeg.roundToInt().toLong() * 9L +
+                    (config.sheenOffsetX * 100f).roundToInt().toLong() * 89L +
+                    (config.sheenOffsetY * 100f).roundToInt().toLong() * 97L +
+                    (config.sheenSpread * 100f).roundToInt().toLong() * 101L +
                     (prism * 100f).roundToInt().toLong() * 7L +
                     (rim * 100f).roundToInt().toLong() * 5L +
                     (config.glassCoreContrast * 100f).roundToInt().toLong() * 19L +
@@ -1139,15 +1211,9 @@ private fun ClockGlyphCanvasText(
                 val tintMix = config.frostTintStrength.coerceIn(0f, 1f)
                 val shadedPrimary = shadeComposeColor(resolvedPrimary, darkness)
                 val shadedSecondary = shadeComposeColor(resolvedSecondary, darkness)
-                val angleRad = config.sheenAngleDeg * (PI / 180.0)
                 val spanW = (size.width * 0.88f).coerceAtLeast(64f)
                 val spanH = (botY - topY).coerceAtLeast(48f)
-                val halfW = spanW * 0.5f
-                val halfH = spanH * 0.54f
-                val gx1 = centerX - (cos(angleRad) * halfW).toFloat()
-                val gy1 = midY - (sin(angleRad) * halfH).toFloat()
-                val gx2 = centerX + (cos(angleRad) * halfW).toFloat()
-                val gy2 = midY + (sin(angleRad) * halfH).toFloat()
+                val sheenGeom = ClockColorEngine.computeSheenGeometry(centerX, midY, spanW, spanH, config)
 
                 when (effectiveTexture) {
                     ClockTextureType.SOLID -> {
@@ -1177,17 +1243,26 @@ private fun ClockGlyphCanvasText(
                             darkness = darkness * 0.85f
                         )
                         shaderCache.meniscusShader = if (config.sheenEnabled) {
-                            LinearGradient(
-                                centerX, topY,
-                                centerX, botY,
-                                intArrayOf(
-                                    Color.White.copy(alpha = (0.34f * alphaFactor * (1f - coreContrast * 0.55f)).coerceIn(0.05f, 0.45f)).toArgb(),
-                                    Color.Transparent.toArgb(),
-                                    shadedSecondary.copy(alpha = 0.24f * alphaFactor).toArgb()
-                                ),
-                                floatArrayOf(0f, 0.50f, 1f),
-                                Shader.TileMode.CLAMP
+                            val meniscusColors = intArrayOf(
+                                Color.White.copy(alpha = (0.36f * alphaFactor * (1f - coreContrast * 0.50f)).coerceIn(0.05f, 0.48f)).toArgb(),
+                                Color.Transparent.toArgb(),
+                                shadedSecondary.copy(alpha = 0.24f * alphaFactor).toArgb()
                             )
+                            if (sheenGeom.isOffCenter) {
+                                ClockColorEngine.buildSheenRimShader(
+                                    geom = sheenGeom,
+                                    colors = meniscusColors,
+                                    positions = floatArrayOf(0f, 0.52f, 1f)
+                                )
+                            } else {
+                                LinearGradient(
+                                    centerX, topY,
+                                    centerX, botY,
+                                    meniscusColors,
+                                    floatArrayOf(0f, 0.50f, 1f),
+                                    Shader.TileMode.CLAMP
+                                )
+                            }
                         } else null
 
                         if (prism > 0.03f) {
@@ -1195,32 +1270,30 @@ private fun ClockGlyphCanvasText(
                                 .copy(alpha = prism * 0.85f * rim)
                             val prismViolet = shadeComposeColor(Color(0xFFC084FC), darkness * 0.75f)
                                 .copy(alpha = prism * 0.76f * rim)
-                            shaderCache.causticShader = LinearGradient(
-                                gx1, gy1, gx2, gy2,
-                                intArrayOf(
+                            shaderCache.causticShader = ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = intArrayOf(
                                     Color.Transparent.toArgb(),
                                     prismCyan.toArgb(),
                                     shadedSecondary.copy(alpha = 0.62f * rim).toArgb(),
                                     prismViolet.toArgb()
                                 ),
-                                floatArrayOf(0f, 0.42f, 0.75f, 1f),
-                                Shader.TileMode.CLAMP
+                                positions = floatArrayOf(0f, 0.42f, 0.75f, 1f)
                             )
                         } else {
                             shaderCache.causticShader = null
                         }
 
                         if (config.sheenEnabled) {
-                            shaderCache.specularShader = LinearGradient(
-                                gx1, gy1, gx2, gy2,
-                                intArrayOf(
+                            shaderCache.specularShader = ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = intArrayOf(
                                     Color.White.copy(alpha = 0.96f * rim).toArgb(),
-                                    shadedPrimary.copy(alpha = 0.20f * rim).toArgb(),
+                                    shadedPrimary.copy(alpha = 0.22f * rim).toArgb(),
                                     Color.Transparent.toArgb(),
                                     shadedSecondary.copy(alpha = 0.84f * rim).toArgb()
                                 ),
-                                floatArrayOf(0f, 0.34f, 0.62f, 1f),
-                                Shader.TileMode.CLAMP
+                                positions = floatArrayOf(0f, 0.34f, 0.62f, 1f)
                             )
                         } else {
                             shaderCache.specularShader = null
@@ -1239,41 +1312,53 @@ private fun ClockGlyphCanvasText(
                             darkness = (0.45f + coreContrast * 0.45f).coerceIn(0f, 1f)
                         )
                         shaderCache.meniscusShader = if (config.sheenEnabled) {
-                            val facetHalf = (spanH * 0.28f).coerceAtLeast(18f)
-                            LinearGradient(
-                                centerX - facetHalf, midY - facetHalf * 0.6f,
-                                centerX + facetHalf, midY + facetHalf * 0.6f,
-                                intArrayOf(
-                                    Color.Transparent.toArgb(),
-                                    shadedPrimary.copy(alpha = 0.34f * alphaFactor).toArgb(),
-                                    Color.White.copy(alpha = 0.28f * rim * alphaFactor).toArgb(),
-                                    Color.Transparent.toArgb()
-                                ),
-                                floatArrayOf(0f, 0.42f, 0.52f, 1f),
-                                Shader.TileMode.MIRROR
-                            )
+                            val facetHalf = (spanH * 0.28f * config.sheenSpread.coerceIn(0.35f, 2.5f)).coerceAtLeast(18f)
+                            val fx = centerX + (sheenGeom.originX - centerX) * 0.35f
+                            val fy = midY + (sheenGeom.originY - midY) * 0.35f
+                            if (sheenGeom.isOutsideClock) {
+                                ClockColorEngine.buildSheenRimShader(
+                                    geom = sheenGeom,
+                                    colors = intArrayOf(
+                                        Color.White.copy(alpha = 0.32f * rim * alphaFactor).toArgb(),
+                                        shadedPrimary.copy(alpha = 0.28f * alphaFactor).toArgb(),
+                                        Color.Transparent.toArgb()
+                                    ),
+                                    positions = floatArrayOf(0f, 0.46f, 1f)
+                                )
+                            } else {
+                                LinearGradient(
+                                    fx - facetHalf, fy - facetHalf * 0.6f,
+                                    fx + facetHalf, fy + facetHalf * 0.6f,
+                                    intArrayOf(
+                                        Color.Transparent.toArgb(),
+                                        shadedPrimary.copy(alpha = 0.34f * alphaFactor).toArgb(),
+                                        Color.White.copy(alpha = 0.28f * rim * alphaFactor).toArgb(),
+                                        Color.Transparent.toArgb()
+                                    ),
+                                    floatArrayOf(0f, 0.42f, 0.52f, 1f),
+                                    Shader.TileMode.MIRROR
+                                )
+                            }
                         } else null
-                        shaderCache.causticShader = LinearGradient(
-                            gx1, gy1, gx2, gy2,
-                            intArrayOf(
+                        shaderCache.causticShader = ClockColorEngine.buildSheenRimShader(
+                            geom = sheenGeom,
+                            colors = intArrayOf(
                                 shadedPrimary.copy(alpha = 0.34f * rim).toArgb(),
                                 Color.Transparent.toArgb(),
                                 shadedSecondary.copy(alpha = 0.30f * rim).toArgb()
                             ),
-                            floatArrayOf(0f, 0.5f, 1f),
-                            Shader.TileMode.CLAMP
+                            positions = floatArrayOf(0f, 0.5f, 1f)
                         )
                         shaderCache.specularShader = if (config.sheenEnabled) {
-                            LinearGradient(
-                                gx1, gy1, gx2, gy2,
-                                intArrayOf(
+                            ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = intArrayOf(
                                     Color.White.copy(alpha = 0.98f * rim).toArgb(),
                                     shadedPrimary.copy(alpha = 0.24f * rim).toArgb(),
                                     shadedSecondary.copy(alpha = 0.58f * rim).toArgb(),
                                     Color.White.copy(alpha = 0.90f * rim).toArgb()
                                 ),
-                                floatArrayOf(0f, 0.38f, 0.70f, 1f),
-                                Shader.TileMode.CLAMP
+                                positions = floatArrayOf(0f, 0.38f, 0.70f, 1f)
                             )
                         } else null
                     }
@@ -1423,15 +1508,17 @@ private fun ClockGlyphCanvasText(
 
                         val flare = config.cornerFlareIntensity.coerceIn(0f, 1f)
                         if (config.sheenEnabled && flare > 0.08f) {
+                            val flareShiftX = (config.sheenOffsetX.coerceIn(-2f, 2f) * size.width * 0.14f)
+                            val flareShiftY = (config.sheenOffsetY.coerceIn(-2f, 2f) * (botY - topY) * 0.16f)
                             drawDiamondStarFlare(
-                                cx = centerX - (size.width * 0.16f),
-                                cy = topY + (botY - topY) * 0.14f,
+                                cx = (centerX - (size.width * 0.16f) + flareShiftX).coerceIn(12f, size.width - 12f),
+                                cy = (topY + (botY - topY) * 0.14f + flareShiftY).coerceIn(12f, size.height - 12f),
                                 radius = (10f + flare * 12f),
                                 color = Color.White.copy(alpha = 0.88f * rim * flare)
                             )
                             drawDiamondStarFlare(
-                                cx = centerX + (size.width * 0.16f),
-                                cy = botY - (botY - topY) * 0.14f,
+                                cx = (centerX + (size.width * 0.16f) + flareShiftX * 0.5f).coerceIn(12f, size.width - 12f),
+                                cy = (botY - (botY - topY) * 0.14f + flareShiftY * 0.5f).coerceIn(12f, size.height - 12f),
                                 radius = (8f + flare * 9f),
                                 color = resolvedSecondary.copy(alpha = 0.78f * rim * flare)
                             )

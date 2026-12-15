@@ -182,6 +182,9 @@ class ClockPreferencesRepository(private val context: Context) {
         put("specularRim", c.specularRim.toDouble())
         put("sheenEnabled", c.sheenEnabled)
         put("sheenAngleDeg", c.sheenAngleDeg.toDouble())
+        put("sheenOffsetX", c.sheenOffsetX.toDouble())
+        put("sheenOffsetY", c.sheenOffsetY.toDouble())
+        put("sheenSpread", c.sheenSpread.toDouble())
         put("chromaticDispersion", c.chromaticDispersion.toDouble())
         put("mineralGrain", c.mineralGrain.toDouble())
         put("shadowDepth", c.shadowDepth.toDouble())
@@ -193,6 +196,7 @@ class ClockPreferencesRepository(private val context: Context) {
         put("colorFlowShape", c.colorFlowShape.name)
         put("colorDirectionAngleDeg", c.colorDirectionAngleDeg.toDouble())
         put("colorStrength", c.colorStrength.toDouble())
+        put("colorContrast", c.colorContrast.toDouble())
         put("invertColorFlow", c.invertColorFlow)
         put("layoutStyle", c.layoutStyle.name)
         put("widgetClickAction", c.widgetClickAction.name)
@@ -253,6 +257,9 @@ class ClockPreferencesRepository(private val context: Context) {
                 specularRim = o.optDouble("specularRim", def.specularRim.toDouble()).toFloat(),
                 sheenEnabled = o.optBoolean("sheenEnabled", def.sheenEnabled),
                 sheenAngleDeg = o.optDouble("sheenAngleDeg", def.sheenAngleDeg.toDouble()).toFloat(),
+                sheenOffsetX = o.optDouble("sheenOffsetX", def.sheenOffsetX.toDouble()).toFloat(),
+                sheenOffsetY = o.optDouble("sheenOffsetY", def.sheenOffsetY.toDouble()).toFloat(),
+                sheenSpread = o.optDouble("sheenSpread", def.sheenSpread.toDouble()).toFloat(),
                 chromaticDispersion = o.optDouble("chromaticDispersion", def.chromaticDispersion.toDouble()).toFloat(),
                 mineralGrain = o.optDouble("mineralGrain", def.mineralGrain.toDouble()).toFloat(),
                 shadowDepth = o.optDouble("shadowDepth", def.shadowDepth.toDouble()).toFloat(),
@@ -264,6 +271,7 @@ class ClockPreferencesRepository(private val context: Context) {
                 colorFlowShape = enumOrDefault(o.optString("colorFlowShape"), def.colorFlowShape),
                 colorDirectionAngleDeg = o.optDouble("colorDirectionAngleDeg", def.colorDirectionAngleDeg.toDouble()).toFloat(),
                 colorStrength = o.optDouble("colorStrength", def.colorStrength.toDouble()).toFloat(),
+                colorContrast = o.optDouble("colorContrast", def.colorContrast.toDouble()).toFloat(),
                 invertColorFlow = o.optBoolean("invertColorFlow", def.invertColorFlow),
                 layoutStyle = enumOrDefault(o.optString("layoutStyle"), def.layoutStyle),
             widgetClickAction = enumOrDefault(o.optString("widgetClickAction"), def.widgetClickAction),

@@ -88,5 +88,11 @@
     <string name="label_hide_extracted_fonts">Hide Extracted Fonts</string>
     <string name="label_hide_font_packages">Hide Font Packages (APKs)</string>
     <string name="action_scan_fonts">Scan APKs &amp; Sys</string>
+    <string name="label_sheen_placement">Sheen Placement (Inside / Outside Clock)</string>
+    <string name="label_sheen_offset_x">Sheen Offset X</string>
+    <string name="label_sheen_offset_y">Sheen Offset Y</string>
+    <string name="label_sheen_spread">Sheen Beam Spread</string>
+    <string name="label_color_contrast">Color Contrast</string>
+    <string name="label_color_transparency">Transparency</string>
     <string name="widget_description">Custom One UI clock with TTF/OTF fonts, glyph width, and Solid/Liquid Glass/Mica textures</string>
 </resources>

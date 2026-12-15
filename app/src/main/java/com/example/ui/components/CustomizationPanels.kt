@@ -1078,25 +1078,109 @@ private fun StyleAndColorTabContent(
             onValueChange = { v -> onUpdateConfig { it.copy(colorStrength = v) } },
             testTag = "color_strength_slider"
         )
+
+        LabeledSliderRow(
+            label = stringResource(R.string.label_color_contrast),
+            valueText = "${(config.colorContrast * 100).roundToInt()}%",
+            value = config.colorContrast,
+            range = 0.30f..2.00f,
+            isGlassUi = isGlassUi,
+            onValueChange = { v -> onUpdateConfig { it.copy(colorContrast = v) } },
+            testTag = "color_contrast_slider"
+        )
+
+        FilledTonalButton(
+            onClick = { editingColorTarget = 0 },
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("open_color_wheel_button")
+        ) {
+            Icon(
+                imageVector = Icons.Default.ColorLens,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Advanced Color Wheel (Alpha & Contrast)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 
     OneUiSectionCard(
         title = if (isProMode) "Surface & Material Optics" else "Essential Surface Controls",
         subtitle = if (isProMode) {
-            "Translucency, prism refraction, specular rim, frost, and shadow"
+            "Translucency, sheen placement, prism refraction, specular rim, frost, and shadow"
         } else {
-            "Core finish controls for ${config.textureType.label}"
+            "Finish, sheen placement & out-of-clock glow for ${config.textureType.label}"
         },
         isGlassUi = isGlassUi
     ) {
-        if (config.textureType == ClockTextureType.GLASS || config.textureType == ClockTextureType.LIQUID_BEVEL || isProMode) {
-            OneUiSwitchRow(
-                title = stringResource(R.string.label_sheen_enabled),
-                checked = config.sheenEnabled,
-                isGlassUi = isGlassUi,
-                onCheckedChange = { checked -> onUpdateConfig { it.copy(sheenEnabled = checked) } },
-                testTag = "switch_sheen_enabled"
-            )
+        OneUiSwitchRow(
+            title = stringResource(R.string.label_sheen_enabled),
+            checked = config.sheenEnabled,
+            isGlassUi = isGlassUi,
+            onCheckedChange = { checked -> onUpdateConfig { it.copy(sheenEnabled = checked) } },
+            testTag = "switch_sheen_enabled"
+        )
+
+        AnimatedVisibility(visible = config.sheenEnabled) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheenPlacementControl(
+                    offsetX = config.sheenOffsetX,
+                    offsetY = config.sheenOffsetY,
+                    isGlassUi = isGlassUi,
+                    onChangeOffset = { nx, ny ->
+                        onUpdateConfig {
+                            it.copy(
+                                sheenOffsetX = nx.coerceIn(-2f, 2f),
+                                sheenOffsetY = ny.coerceIn(-2f, 2f)
+                            )
+                        }
+                    }
+                )
+
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_sheen_offset_x),
+                    valueText = "${(config.sheenOffsetX * 100).roundToInt()}%",
+                    value = config.sheenOffsetX,
+                    range = -2.0f..2.0f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(sheenOffsetX = v) } },
+                    testTag = "sheen_offset_x_slider"
+                )
+
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_sheen_offset_y),
+                    valueText = "${(config.sheenOffsetY * 100).roundToInt()}%",
+                    value = config.sheenOffsetY,
+                    range = -2.0f..2.0f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(sheenOffsetY = v) } },
+                    testTag = "sheen_offset_y_slider"
+                )
+
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_sheen_spread),
+                    valueText = "${(config.sheenSpread * 100).roundToInt()}%",
+                    value = config.sheenSpread,
+                    range = 0.35f..2.50f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(sheenSpread = v) } },
+                    testTag = "sheen_spread_slider"
+                )
+
+                LabeledSliderRow(
+                    label = stringResource(R.string.label_sheen_angle),
+                    valueText = "${config.sheenAngleDeg.roundToInt()}°",
+                    value = config.sheenAngleDeg,
+                    range = 0f..180f,
+                    isGlassUi = isGlassUi,
+                    onValueChange = { v -> onUpdateConfig { it.copy(sheenAngleDeg = v) } },
+                    testTag = "sheen_angle_slider"
+                )
+            }
         }
 
         AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS || config.textureType == ClockTextureType.LIQUID_BEVEL) {
@@ -1148,17 +1232,6 @@ private fun StyleAndColorTabContent(
         }
 
         if (isProMode) {
-            AnimatedVisibility(visible = config.sheenEnabled) {
-                LabeledSliderRow(
-                    label = stringResource(R.string.label_sheen_angle),
-                    valueText = "${config.sheenAngleDeg.roundToInt()}°",
-                    value = config.sheenAngleDeg,
-                    range = 0f..180f,
-                    isGlassUi = isGlassUi,
-                    onValueChange = { v -> onUpdateConfig { it.copy(sheenAngleDeg = v) } },
-                    testTag = "sheen_angle_slider"
-                )
-            }
 
             AnimatedVisibility(visible = config.textureType == ClockTextureType.GLASS) {
                 LabeledSliderRow(
@@ -1337,14 +1410,27 @@ private fun StyleAndColorTabContent(
         }
         CustomColorPickerDialog(
             initialHex = initialHex,
+            initialContrast = config.colorContrast,
             title = title,
             onDismiss = { editingColorTarget = null },
-            onConfirm = { pickedHex ->
+            onConfirm = { pickedHex, newContrast ->
                 onUpdateConfig {
                     when (targetIdx) {
-                        0 -> it.copy(primaryColorHex = pickedHex)
-                        1 -> it.copy(secondaryColorHex = pickedHex)
-                        else -> it.copy(shadowColorHex = pickedHex)
+                        0 -> it.copy(
+                            primaryColorHex = pickedHex,
+                            colorContrast = newContrast,
+                            colorMode = if (it.colorMode == ClockColorMode.ADAPTIVE || it.colorMode == ClockColorMode.RAINBOW) {
+                                ClockColorMode.SINGLE
+                            } else it.colorMode
+                        )
+                        1 -> it.copy(
+                            secondaryColorHex = pickedHex,
+                            colorContrast = newContrast
+                        )
+                        else -> it.copy(
+                            shadowColorHex = pickedHex,
+                            colorContrast = newContrast
+                        )
                     }
                 }
                 editingColorTarget = null

@@ -41,7 +41,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -49,7 +48,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -226,80 +224,18 @@ fun SavePresetDialog(
 @Composable
 fun CustomColorPickerDialog(
     initialHex: Long,
+    initialContrast: Float = 1.0f,
     title: String,
     onDismiss: () -> Unit,
-    onConfirm: (Long) -> Unit
+    onConfirm: (Long, Float) -> Unit
 ) {
-    val initColor = Color(initialHex)
-    var red by remember { mutableIntStateOf((initColor.red * 255).roundToInt()) }
-    var green by remember { mutableIntStateOf((initColor.green * 255).roundToInt()) }
-    var blue by remember { mutableIntStateOf((initColor.blue * 255).roundToInt()) }
-
-    val previewHex = (0xFFL shl 24) or
-        ((red.toLong() and 0xFF) shl 16) or
-        ((green.toLong() and 0xFF) shl 8) or
-        (blue.toLong() and 0xFF)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color(previewHex))
-                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                    )
-                    Text(
-                        text = "#%02X%02X%02X".format(red, green, blue),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-
-                RgbChannelSlider("Red", red) { red = it }
-                RgbChannelSlider("Green", green) { green = it }
-                RgbChannelSlider("Blue", blue) { blue = it }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(previewHex) }) {
-                Text("Apply")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
+    AdvancedColorWheelDialog(
+        initialHex = initialHex,
+        initialContrast = initialContrast,
+        title = title,
+        onDismiss = onDismiss,
+        onConfirm = onConfirm
     )
-}
-
-@Composable
-private fun RgbChannelSlider(
-    label: String,
-    value: Int,
-    onChange: (Int) -> Unit
-) {
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Text("$value", style = MaterialTheme.typography.labelMedium)
-        }
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.roundToInt().coerceIn(0, 255)) },
-            valueRange = 0f..255f
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

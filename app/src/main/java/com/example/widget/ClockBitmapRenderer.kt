@@ -23,7 +23,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -95,8 +97,18 @@ object ClockBitmapRenderer {
         val userFontPx = (config.fontSizeSp * pxScale).coerceAtLeast(24f)
 
         canvas.save()
-        if (kotlin.math.abs(config.clockTiltDeg) > 0.05f) {
+        if (abs(config.clockTiltDeg) > 0.05f) {
             canvas.rotate(config.clockTiltDeg, clockRect.centerX(), clockRect.centerY())
+        }
+
+        if (config.sheenEnabled && (abs(config.sheenOffsetX) > 0.04f || abs(config.sheenOffsetY) > 0.04f || config.sheenSpread > 1.05f)) {
+            drawExternalSheenBloomBitmap(
+                canvas = canvas,
+                clockRect = clockRect,
+                config = config,
+                resolvedPrimary = resolvedPrimary,
+                resolvedSecondary = resolvedSecondary
+            )
         }
 
         when (config.layoutStyle) {
@@ -262,11 +274,7 @@ object ClockBitmapRenderer {
         val blurPx = config.blurRadiusDp.coerceIn(2f, 28f)
         val shadedPrimary = shadeIntColor(resolvedPrimary, darkness)
         val shadedSecondary = shadeIntColor(resolvedSecondary, darkness)
-        val angleRad = config.sheenAngleDeg * (PI / 180.0)
-        val gx1 = cx - (cos(angleRad) * radius).toFloat()
-        val gy1 = cy - (sin(angleRad) * radius).toFloat()
-        val gx2 = cx + (cos(angleRad) * radius).toFloat()
-        val gy2 = cy + (sin(angleRad) * radius).toFloat()
+        val sheenGeom = ClockColorEngine.computeSheenGeometry(cx, cy, radius * 2f, radius * 2f, config)
 
         val rimScale = (config.rimStrokeWidthDp / 2f).coerceIn(0.25f, 4f)
         val bevelScale = (config.bevelDepthDp / 10f).coerceIn(0.2f, 2.8f)
@@ -303,18 +311,27 @@ object ClockBitmapRenderer {
                 canvas.drawCircle(cx, cy, radius, dialPaint)
 
                 if (config.sheenEnabled) {
+                    val meniscusColors = intArrayOf(
+                        adjustAlpha(Color.WHITE, (0.32f * alpha * (1f - coreContrast * 0.5f)).coerceIn(0.05f, 0.45f)),
+                        Color.TRANSPARENT,
+                        adjustAlpha(shadedSecondary, 0.22f * alpha)
+                    )
                     val meniscus = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.FILL
-                        shader = LinearGradient(
-                            cx, cy - radius, cx, cy + radius,
-                            intArrayOf(
-                                adjustAlpha(Color.WHITE, (0.30f * alpha * (1f - coreContrast * 0.5f)).coerceIn(0.05f, 0.42f)),
-                                Color.TRANSPARENT,
-                                adjustAlpha(shadedSecondary, 0.22f * alpha)
-                            ),
-                            floatArrayOf(0f, 0.52f, 1f),
-                            Shader.TileMode.CLAMP
-                        )
+                        shader = if (sheenGeom.isOffCenter) {
+                            ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = meniscusColors,
+                                positions = floatArrayOf(0f, 0.52f, 1f)
+                            )
+                        } else {
+                            LinearGradient(
+                                cx, cy - radius, cx, cy + radius,
+                                meniscusColors,
+                                floatArrayOf(0f, 0.52f, 1f),
+                                Shader.TileMode.CLAMP
+                            )
+                        }
                     }
                     canvas.drawCircle(cx, cy, radius, meniscus)
                 }
@@ -323,31 +340,29 @@ object ClockBitmapRenderer {
                     val causticBezel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.STROKE
                         strokeWidth = 3.2f * rimScale
-                        shader = LinearGradient(
-                            gx1, gy1, gx2, gy2,
-                            intArrayOf(
+                        shader = ClockColorEngine.buildSheenRimShader(
+                            geom = sheenGeom,
+                            colors = intArrayOf(
                                 Color.TRANSPARENT,
                                 adjustAlpha(shadeIntColor(0xFF5CE1FF.toInt(), darkness * 0.75f), prism * 0.82f * rim),
                                 adjustAlpha(shadeIntColor(0xFFC084FC.toInt(), darkness * 0.75f), prism * 0.72f * rim)
                             ),
-                            floatArrayOf(0f, 0.48f, 1f),
-                            Shader.TileMode.CLAMP
+                            positions = floatArrayOf(0f, 0.48f, 1f)
                         )
                     }
                     canvas.drawCircle(cx + 1.5f, cy + 1.5f, radius, causticBezel)
                 }
 
                 if (config.sheenEnabled) {
-                    bezelPaint.shader = LinearGradient(
-                        gx1, gy1, gx2, gy2,
-                        intArrayOf(
+                    bezelPaint.shader = ClockColorEngine.buildSheenRimShader(
+                        geom = sheenGeom,
+                        colors = intArrayOf(
                             adjustAlpha(Color.WHITE, 0.95f * rim),
                             adjustAlpha(shadedPrimary, 0.22f * rim),
                             Color.TRANSPARENT,
                             adjustAlpha(shadedSecondary, 0.82f * rim)
                         ),
-                        floatArrayOf(0f, 0.34f, 0.62f, 1f),
-                        Shader.TileMode.CLAMP
+                        positions = floatArrayOf(0f, 0.34f, 0.62f, 1f)
                     )
                 } else {
                     bezelPaint.shader = null
@@ -369,52 +384,64 @@ object ClockBitmapRenderer {
                 canvas.drawCircle(cx, cy, radius, dialPaint)
 
                 if (config.sheenEnabled) {
-                    val facetHalf = (radius * 0.42f).coerceAtLeast(18f)
+                    val facetHalf = (radius * 0.42f * config.sheenSpread.coerceIn(0.35f, 2.5f)).coerceAtLeast(18f)
+                    val fx = cx + (sheenGeom.originX - cx) * 0.35f
+                    val fy = cy + (sheenGeom.originY - cy) * 0.35f
                     val facetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.FILL
-                        shader = LinearGradient(
-                            cx - facetHalf, cy - facetHalf * 0.6f,
-                            cx + facetHalf, cy + facetHalf * 0.6f,
-                            intArrayOf(
-                                Color.TRANSPARENT,
-                                adjustAlpha(shadedPrimary, 0.28f * alpha),
-                                adjustAlpha(Color.WHITE, 0.22f * rim * alpha),
-                                Color.TRANSPARENT
-                            ),
-                            floatArrayOf(0f, 0.42f, 0.52f, 1f),
-                            Shader.TileMode.MIRROR
-                        )
+                        shader = if (sheenGeom.isOutsideClock) {
+                            ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = intArrayOf(
+                                    adjustAlpha(Color.WHITE, 0.24f * rim * alpha),
+                                    adjustAlpha(shadedPrimary, 0.28f * alpha),
+                                    Color.TRANSPARENT
+                                ),
+                                positions = floatArrayOf(0f, 0.46f, 1f)
+                            )
+                        } else {
+                            LinearGradient(
+                                fx - facetHalf, fy - facetHalf * 0.6f,
+                                fx + facetHalf, fy + facetHalf * 0.6f,
+                                intArrayOf(
+                                    Color.TRANSPARENT,
+                                    adjustAlpha(shadedPrimary, 0.28f * alpha),
+                                    adjustAlpha(Color.WHITE, 0.22f * rim * alpha),
+                                    Color.TRANSPARENT
+                                ),
+                                floatArrayOf(0f, 0.42f, 0.52f, 1f),
+                                Shader.TileMode.MIRROR
+                            )
+                        }
                     }
                     canvas.drawCircle(cx, cy, radius, facetPaint)
 
                     val chamferPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.STROKE
                         strokeWidth = (8f * bevelScale).coerceAtLeast(3f)
-                        shader = LinearGradient(
-                            gx1, gy1, gx2, gy2,
-                            intArrayOf(
+                        shader = ClockColorEngine.buildSheenRimShader(
+                            geom = sheenGeom,
+                            colors = intArrayOf(
                                 adjustAlpha(shadedPrimary, 0.30f * rim),
                                 Color.TRANSPARENT,
                                 adjustAlpha(shadedSecondary, 0.26f * rim)
                             ),
-                            floatArrayOf(0f, 0.5f, 1f),
-                            Shader.TileMode.CLAMP
+                            positions = floatArrayOf(0f, 0.5f, 1f)
                         )
                     }
                     canvas.drawCircle(cx, cy, (radius - 6f).coerceAtLeast(8f), chamferPaint)
                 }
 
                 bezelPaint.shader = if (config.sheenEnabled) {
-                    LinearGradient(
-                        gx1, gy1, gx2, gy2,
-                        intArrayOf(
+                    ClockColorEngine.buildSheenRimShader(
+                        geom = sheenGeom,
+                        colors = intArrayOf(
                             adjustAlpha(Color.WHITE, 0.98f * rim),
                             adjustAlpha(shadedPrimary, 0.24f * rim),
                             adjustAlpha(shadedSecondary, 0.58f * rim),
                             adjustAlpha(Color.WHITE, 0.90f * rim)
                         ),
-                        floatArrayOf(0f, 0.38f, 0.70f, 1f),
-                        Shader.TileMode.CLAMP
+                        positions = floatArrayOf(0f, 0.38f, 0.70f, 1f)
                     )
                 } else {
                     null
@@ -427,8 +454,8 @@ object ClockBitmapRenderer {
                 if (config.sheenEnabled && flare > 0.08f) {
                     drawDiamondStarFlareBitmap(
                         canvas = canvas,
-                        cx = cx - radius * 0.68f,
-                        cy = cy - radius * 0.68f,
+                        cx = cx - radius * 0.68f + (sheenGeom.originX - cx) * 0.25f,
+                        cy = cy - radius * 0.68f + (sheenGeom.originY - cy) * 0.25f,
                         radius = 12f + flare * 12f,
                         color = adjustAlpha(Color.WHITE, 0.88f * rim * flare)
                     )
@@ -628,13 +655,7 @@ object ClockBitmapRenderer {
         val midY = (topY + botY) / 2f
         val spanW = (bounds.width().toFloat() * 1.04f).coerceAtLeast(64f)
         val spanH = (botY - topY).coerceAtLeast(48f)
-        val halfW = spanW * 0.5f
-        val halfH = spanH * 0.54f
-        val angleRad = config.sheenAngleDeg * (PI / 180.0)
-        val gx1 = centerX - (cos(angleRad) * halfW).toFloat()
-        val gy1 = midY - (sin(angleRad) * halfH).toFloat()
-        val gx2 = centerX + (cos(angleRad) * halfW).toFloat()
-        val gy2 = midY + (sin(angleRad) * halfH).toFloat()
+        val sheenGeom = ClockColorEngine.computeSheenGeometry(centerX, midY, spanW, spanH, config)
 
         val rimScale = (config.rimStrokeWidthDp / 2f).coerceIn(0.25f, 4f)
         val bevelScale = (config.bevelDepthDp / 10f).coerceIn(0.2f, 2.8f)
@@ -696,19 +717,28 @@ object ClockBitmapRenderer {
 
                 // 2. Internal curved meniscus catchlight
                 if (config.sheenEnabled) {
+                    val meniscusColors = intArrayOf(
+                        adjustAlpha(Color.WHITE, (0.36f * alpha * (1f - coreContrast * 0.50f)).coerceIn(0.05f, 0.48f)),
+                        Color.TRANSPARENT,
+                        adjustAlpha(shadedSecondary, 0.24f * alpha)
+                    )
                     val meniscus = Paint(paint).apply {
                         clearShadowLayer()
-                        shader = LinearGradient(
-                            centerX, topY,
-                            centerX, botY,
-                            intArrayOf(
-                                adjustAlpha(Color.WHITE, (0.34f * alpha * (1f - coreContrast * 0.55f)).coerceIn(0.05f, 0.45f)),
-                                Color.TRANSPARENT,
-                                adjustAlpha(shadedSecondary, 0.24f * alpha)
-                            ),
-                            floatArrayOf(0f, 0.50f, 1f),
-                            Shader.TileMode.CLAMP
-                        )
+                        shader = if (sheenGeom.isOffCenter) {
+                            ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = meniscusColors,
+                                positions = floatArrayOf(0f, 0.52f, 1f)
+                            )
+                        } else {
+                            LinearGradient(
+                                centerX, topY,
+                                centerX, botY,
+                                meniscusColors,
+                                floatArrayOf(0f, 0.50f, 1f),
+                                Shader.TileMode.CLAMP
+                            )
+                        }
                     }
                     canvas.drawText(text, centerX, baselineY, meniscus)
                 }
@@ -721,16 +751,15 @@ object ClockBitmapRenderer {
                         style = Paint.Style.STROKE
                         strokeWidth = (1.7f + rim * 1.4f) * rimScale
                         clearShadowLayer()
-                        shader = LinearGradient(
-                            gx1, gy1, gx2, gy2,
-                            intArrayOf(
+                        shader = ClockColorEngine.buildSheenRimShader(
+                            geom = sheenGeom,
+                            colors = intArrayOf(
                                 Color.TRANSPARENT,
                                 adjustAlpha(prismCyan, prism * 0.85f * rim),
                                 adjustAlpha(shadedSecondary, 0.62f * rim),
                                 adjustAlpha(prismViolet, prism * 0.76f * rim)
                             ),
-                            floatArrayOf(0f, 0.42f, 0.75f, 1f),
-                            Shader.TileMode.CLAMP
+                            positions = floatArrayOf(0f, 0.42f, 0.75f, 1f)
                         )
                     }
                     val shift = 1.1f + prism * 1.4f
@@ -754,16 +783,15 @@ object ClockBitmapRenderer {
                         strokeWidth = (2.1f + rim * 2.1f) * rimScale
                         clearShadowLayer()
                         if (config.sheenEnabled) {
-                            shader = LinearGradient(
-                                gx1, gy1, gx2, gy2,
-                                intArrayOf(
+                            shader = ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = intArrayOf(
                                     adjustAlpha(Color.WHITE, 0.96f * rim),
                                     adjustAlpha(shadedPrimary, 0.20f * rim),
                                     Color.TRANSPARENT,
                                     adjustAlpha(shadedSecondary, 0.84f * rim)
                                 ),
-                                floatArrayOf(0f, 0.34f, 0.62f, 1f),
-                                Shader.TileMode.CLAMP
+                                positions = floatArrayOf(0f, 0.34f, 0.62f, 1f)
                             )
                         } else {
                             shader = null
@@ -800,21 +828,35 @@ object ClockBitmapRenderer {
 
                 // 2. Mirrored diagonal diamond facet slice
                 if (config.sheenEnabled) {
-                    val facetHalf = (spanH * 0.28f).coerceAtLeast(18f)
+                    val facetHalf = (spanH * 0.28f * config.sheenSpread.coerceIn(0.35f, 2.5f)).coerceAtLeast(18f)
+                    val fx = centerX + (sheenGeom.originX - centerX) * 0.35f
+                    val fy = midY + (sheenGeom.originY - midY) * 0.35f
                     val facet = Paint(paint).apply {
                         clearShadowLayer()
-                        shader = LinearGradient(
-                            centerX - facetHalf, midY - facetHalf * 0.6f,
-                            centerX + facetHalf, midY + facetHalf * 0.6f,
-                            intArrayOf(
-                                Color.TRANSPARENT,
-                                adjustAlpha(shadedPrimary, 0.34f * alpha),
-                                adjustAlpha(Color.WHITE, 0.28f * rim * alpha),
-                                Color.TRANSPARENT
-                            ),
-                            floatArrayOf(0f, 0.42f, 0.52f, 1f),
-                            Shader.TileMode.MIRROR
-                        )
+                        shader = if (sheenGeom.isOutsideClock) {
+                            ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = intArrayOf(
+                                    adjustAlpha(Color.WHITE, 0.32f * rim * alpha),
+                                    adjustAlpha(shadedPrimary, 0.28f * alpha),
+                                    Color.TRANSPARENT
+                                ),
+                                positions = floatArrayOf(0f, 0.46f, 1f)
+                            )
+                        } else {
+                            LinearGradient(
+                                fx - facetHalf, fy - facetHalf * 0.6f,
+                                fx + facetHalf, fy + facetHalf * 0.6f,
+                                intArrayOf(
+                                    Color.TRANSPARENT,
+                                    adjustAlpha(shadedPrimary, 0.34f * alpha),
+                                    adjustAlpha(Color.WHITE, 0.28f * rim * alpha),
+                                    Color.TRANSPARENT
+                                ),
+                                floatArrayOf(0f, 0.42f, 0.52f, 1f),
+                                Shader.TileMode.MIRROR
+                            )
+                        }
                     }
                     canvas.drawText(text, centerX, baselineY, facet)
                 }
@@ -825,15 +867,14 @@ object ClockBitmapRenderer {
                         style = Paint.Style.STROKE
                         strokeWidth = (4.6f + rim * 3.6f) * bevelScale
                         clearShadowLayer()
-                        shader = LinearGradient(
-                            gx1, gy1, gx2, gy2,
-                            intArrayOf(
+                        shader = ClockColorEngine.buildSheenRimShader(
+                            geom = sheenGeom,
+                            colors = intArrayOf(
                                 adjustAlpha(shadedPrimary, 0.34f * rim),
                                 Color.TRANSPARENT,
                                 adjustAlpha(shadedSecondary, 0.30f * rim)
                             ),
-                            floatArrayOf(0f, 0.5f, 1f),
-                            Shader.TileMode.CLAMP
+                            positions = floatArrayOf(0f, 0.5f, 1f)
                         )
                     }
                     canvas.drawText(text, centerX, baselineY, bevel)
@@ -843,16 +884,15 @@ object ClockBitmapRenderer {
                         strokeWidth = (1.9f + rim * 1.5f) * rimScale
                         clearShadowLayer()
                         if (config.sheenEnabled) {
-                            shader = LinearGradient(
-                                gx1, gy1, gx2, gy2,
-                                intArrayOf(
+                            shader = ClockColorEngine.buildSheenRimShader(
+                                geom = sheenGeom,
+                                colors = intArrayOf(
                                     adjustAlpha(Color.WHITE, 0.98f * rim),
                                     adjustAlpha(shadedPrimary, 0.24f * rim),
                                     adjustAlpha(shadedSecondary, 0.58f * rim),
                                     adjustAlpha(Color.WHITE, 0.90f * rim)
                                 ),
-                                floatArrayOf(0f, 0.38f, 0.70f, 1f),
-                                Shader.TileMode.CLAMP
+                                positions = floatArrayOf(0f, 0.38f, 0.70f, 1f)
                             )
                         } else {
                             shader = null
@@ -862,17 +902,19 @@ object ClockBitmapRenderer {
                     canvas.drawText(text, centerX, baselineY, edge)
 
                     if (config.sheenEnabled && flare > 0.08f) {
+                        val flareShiftX = config.sheenOffsetX.coerceIn(-2f, 2f) * spanW * 0.14f
+                        val flareShiftY = config.sheenOffsetY.coerceIn(-2f, 2f) * spanH * 0.16f
                         drawDiamondStarFlareBitmap(
                             canvas = canvas,
-                            cx = centerX - (spanW * 0.22f),
-                            cy = topY + spanH * 0.14f,
+                            cx = centerX - (spanW * 0.22f) + flareShiftX,
+                            cy = topY + spanH * 0.14f + flareShiftY,
                             radius = 9f + flare * 11f,
                             color = adjustAlpha(Color.WHITE, 0.88f * rim * flare)
                         )
                         drawDiamondStarFlareBitmap(
                             canvas = canvas,
-                            cx = centerX + (spanW * 0.22f),
-                            cy = botY - spanH * 0.14f,
+                            cx = centerX + (spanW * 0.22f) + flareShiftX * 0.5f,
+                            cy = botY - spanH * 0.14f + flareShiftY * 0.5f,
                             radius = 7f + flare * 9f,
                             color = adjustAlpha(resolvedSecondary, 0.78f * rim * flare)
                         )
@@ -943,6 +985,38 @@ object ClockBitmapRenderer {
                 }
             }
         }
+    }
+
+    private fun drawExternalSheenBloomBitmap(
+        canvas: Canvas,
+        clockRect: RectF,
+        config: ClockConfig,
+        resolvedPrimary: Int,
+        resolvedSecondary: Int
+    ) {
+        val cx = clockRect.centerX()
+        val cy = clockRect.centerY()
+        val ox = cx + config.sheenOffsetX.coerceIn(-2f, 2f) * clockRect.width() * 0.42f
+        val oy = cy + config.sheenOffsetY.coerceIn(-2f, 2f) * clockRect.height() * 0.42f
+        val spread = config.sheenSpread.coerceIn(0.35f, 2.5f)
+        val rimStrength = config.specularRim.coerceIn(0.15f, 1f)
+        val bloomR = (max(clockRect.width(), clockRect.height()) * 0.55f * spread).coerceAtLeast(64f)
+        val coreAlpha = (0.30f * rimStrength * config.translucency.coerceIn(0.25f, 1f)).coerceIn(0.05f, 0.42f)
+
+        val bloomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                ox, oy, bloomR,
+                intArrayOf(
+                    adjustAlpha(Color.WHITE, coreAlpha),
+                    adjustAlpha(resolvedPrimary, coreAlpha * 0.58f),
+                    adjustAlpha(resolvedSecondary, coreAlpha * 0.22f),
+                    Color.TRANSPARENT
+                ),
+                floatArrayOf(0f, 0.28f, 0.62f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(ox, oy, bloomR, bloomPaint)
     }
 
     private fun drawDiamondStarFlareBitmap(
